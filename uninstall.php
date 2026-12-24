@@ -1,0 +1,11 @@
+<?php
+/**
+ * Remove everything the plugin stored. Counters are transients and expire by themselves.
+ *
+ * @package MagazaBekcisi
+ */
+
+defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
+
+delete_option( 'magaza_bekcisi' );
+delete_metadata( 'user', 0, '_magaza_bekcisi_networks', '', true );

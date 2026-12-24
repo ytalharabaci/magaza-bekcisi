@@ -1,0 +1,9 @@
+.git
+.gitignore
+.gitattributes
+.distignore
+bin
+CLAUDE.md
+README.md
+node_modules
+*.zip

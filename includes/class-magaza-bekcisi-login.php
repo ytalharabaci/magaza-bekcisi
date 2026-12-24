@@ -1,0 +1,149 @@
+<?php
+/**
+ * Sign-in rules: closed abroad (optional) and locked after repeated wrong passwords.
+ *
+ * @package MagazaBekcisi
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Magaza_Bekcisi_Login {
+
+	const WINDOW    = 900;            // Wrong passwords are counted over 15 minutes.
+	const LONG_LOCK = DAY_IN_SECONDS; // Third lock within a day.
+
+	/**
+	 * Register hooks.
+	 */
+	public static function init() {
+		add_action( 'login_init', array( __CLASS__, 'close_screen_abroad' ), 1 );
+		add_filter( 'authenticate', array( __CLASS__, 'refuse_abroad' ), 100, 3 );
+		add_filter( 'woocommerce_registration_errors', array( __CLASS__, 'refuse_registration_abroad' ) );
+
+		add_filter( 'authenticate', array( __CLASS__, 'refuse_locked' ), 101, 3 );
+		add_action( 'wp_login_failed', array( __CLASS__, 'count_failure' ) );
+		add_action( 'wp_login', array( __CLASS__, 'forget_failures' ) );
+	}
+
+	/**
+	 * Whether the country rule closes sign-in for this visitor.
+	 *
+	 * @return bool
+	 */
+	private static function is_closed() {
+		return Magaza_Bekcisi_Settings::get( 'foreign_login' ) && Magaza_Bekcisi_Visitor::is_foreign();
+	}
+
+	/**
+	 * Close wp-login.php abroad. Signing out and password-protected pages keep working.
+	 */
+	public static function close_screen_abroad() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+		if ( in_array( $action, array( 'logout', 'postpass' ), true ) || ! self::is_closed() ) {
+			return;
+		}
+		nocache_headers();
+		wp_die( esc_html__( 'Signing in is only possible from Turkey.', 'magaza-bekcisi' ), esc_html__( 'Sign-in closed', 'magaza-bekcisi' ), array( 'response' => 403 ) );
+	}
+
+	/**
+	 * Close every other sign-in route abroad (account page, XML-RPC), even with the right password.
+	 *
+	 * @param WP_User|WP_Error|null $user     Result so far.
+	 * @param string                $username User name.
+	 * @param string                $password Password.
+	 * @return WP_User|WP_Error|null
+	 */
+	public static function refuse_abroad( $user, $username, $password ) {
+		if ( ( '' === (string) $username && '' === (string) $password ) || ! self::is_closed() ) {
+			return $user;
+		}
+		return new WP_Error( 'magaza_bekcisi_foreign', esc_html__( 'Signing in is only possible from Turkey.', 'magaza-bekcisi' ) );
+	}
+
+	/**
+	 * @param WP_Error $errors Registration errors.
+	 * @return WP_Error
+	 */
+	public static function refuse_registration_abroad( $errors ) {
+		if ( $errors instanceof WP_Error && self::is_closed() ) {
+			$errors->add( 'magaza_bekcisi_foreign', esc_html__( 'Signing in is only possible from Turkey.', 'magaza-bekcisi' ) );
+		}
+		return $errors;
+	}
+
+	/**
+	 * Seconds left on this visitor's lock.
+	 *
+	 * @return int
+	 */
+	private static function lock_left() {
+		return max( 0, (int) get_transient( 'mbekci_lock_' . md5( Magaza_Bekcisi_Visitor::ip() ) ) - time() );
+	}
+
+	/**
+	 * Refuse a locked address, even with the right password.
+	 *
+	 * @param WP_User|WP_Error|null $user     Result so far.
+	 * @param string                $username User name.
+	 * @param string                $password Password.
+	 * @return WP_User|WP_Error|null
+	 */
+	public static function refuse_locked( $user, $username, $password ) {
+		if ( '' === (string) $username && '' === (string) $password ) {
+			return $user;
+		}
+		$left = self::is_limited() ? self::lock_left() : 0;
+		if ( $left < 1 ) {
+			return $user;
+		}
+		return new WP_Error(
+			'magaza_bekcisi_locked',
+			/* translators: %d: minutes. */
+			esc_html( sprintf( __( 'Too many wrong passwords. Please try again in %d minutes.', 'magaza-bekcisi' ), (int) ceil( $left / 60 ) ) )
+		);
+	}
+
+	/**
+	 * Whether wrong passwords are counted for this visitor.
+	 *
+	 * @return bool
+	 */
+	private static function is_limited() {
+		return (int) Magaza_Bekcisi_Settings::get( 'login_tries' ) > 0 && '' !== Magaza_Bekcisi_Visitor::ip() && ! Magaza_Bekcisi_Visitor::is_allowed_ip();
+	}
+
+	/**
+	 * Count a wrong password and lock the address at the limit. Abroad: half the tries, twice the time.
+	 */
+	public static function count_failure() {
+		// Trying again while locked must not make the lock longer.
+		if ( ! self::is_limited() || self::lock_left() > 0 ) {
+			return;
+		}
+		$id      = md5( Magaza_Bekcisi_Visitor::ip() );
+		$foreign = Magaza_Bekcisi_Visitor::is_foreign();
+		$tries   = (int) Magaza_Bekcisi_Settings::get( 'login_tries' );
+		$tries   = $foreign ? max( 1, intdiv( $tries, 2 ) ) : $tries;
+		$fails   = (int) get_transient( 'mbekci_fail_' . $id ) + 1;
+		if ( $fails < $tries ) {
+			set_transient( 'mbekci_fail_' . $id, $fails, self::WINDOW );
+			return;
+		}
+
+		$locks = (int) get_transient( 'mbekci_locks_' . $id ) + 1;
+		set_transient( 'mbekci_locks_' . $id, $locks, DAY_IN_SECONDS );
+		$seconds = (int) Magaza_Bekcisi_Settings::get( 'login_minutes' ) * MINUTE_IN_SECONDS * ( $foreign ? 2 : 1 );
+		$seconds = $locks > 2 ? max( $seconds, self::LONG_LOCK ) : $seconds;
+		set_transient( 'mbekci_lock_' . $id, time() + $seconds, $seconds );
+		delete_transient( 'mbekci_fail_' . $id );
+	}
+
+	/**
+	 * A successful sign-in clears the count.
+	 */
+	public static function forget_failures() {
+		delete_transient( 'mbekci_fail_' . md5( Magaza_Bekcisi_Visitor::ip() ) );
+	}
+}
