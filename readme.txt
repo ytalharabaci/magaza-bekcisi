@@ -32,7 +32,7 @@ Nothing is closed by country until you turn it on under Settings > Mağaza Bekç
 
 The settings screen is in Turkish.
 
-This plugin is not affiliated with WooCommerce, PayTR, iyzico, Geliver or Cloudflare.
+This plugin is not affiliated with WooCommerce, PayTR, iyzico, Geliver, FluentSMTP or Cloudflare.
 
 = Türkçe =
 
@@ -60,6 +60,10 @@ Yes. The visitor's real address is read from Cloudflare, only when the connectio
 
 Not completely. Pages already in the cache are served before WordPress starts. Closing sign-in and orders is not affected.
 
+= The alert e-mails do not arrive =
+
+Install and set up an SMTP plugin such as FluentSMTP. Alerts are sent with the WordPress mail function, so the SMTP plugin delivers them and decides the sender address. Without one, they leave directly from the web server and may land in spam or get lost. Everything else in the plugin works without it.
+
 = Does it change my files? =
 
 Only when you turn on file protection. It adds a block marked "Magaza Bekcisi" to .htaccess in the site folder and in the uploads folder, and removes it when you turn the setting off or deactivate the plugin. The block goes on top, so your own rules in the same file come later and win. The check itself never changes or deletes a file.
@@ -76,6 +80,7 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 
 = 1.1.0 =
 * New: finds exposed backups and configuration files, and can close them with server rules.
+* New: button that sends a test alert e-mail.
 * New: can turn off the theme and plugin code editor.
 * New: can send basic security headers, leaving out the ones your server already sends.
 * New: e-mail when the bank account, a payment method, the site address or the alert settings change.

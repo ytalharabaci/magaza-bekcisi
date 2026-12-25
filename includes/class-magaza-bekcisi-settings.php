@@ -216,7 +216,18 @@ class Magaza_Bekcisi_Settings {
 		}
 		check_admin_referer( 'magaza_bekcisi_recommended' );
 		update_option( self::OPTION, array_merge( self::all(), self::RECOMMENDED ) );
-		add_settings_error( self::OPTION, 'recommended', esc_html__( 'Önerilen ayarlar uygulandı.', 'magaza-bekcisi' ), 'success' );
+		self::redirect_with_notice( 'recommended', __( 'Önerilen ayarlar uygulandı.', 'magaza-bekcisi' ), 'success' );
+	}
+
+	/**
+	 * Go back to the settings screen and show a message there.
+	 *
+	 * @param string $code Code.
+	 * @param string $text Message.
+	 * @param string $type success or error.
+	 */
+	public static function redirect_with_notice( $code, $text, $type ) {
+		add_settings_error( self::OPTION, $code, esc_html( $text ), $type );
 		set_transient( 'settings_errors', get_settings_errors(), 30 );
 		wp_safe_redirect( add_query_arg( 'settings-updated', 'true', self::url() ) );
 		exit;
@@ -397,7 +408,7 @@ class Magaza_Bekcisi_Settings {
 					'alert_email' => array(
 						'type'  => 'email',
 						'label' => __( 'Gönderilecek adres', 'magaza-bekcisi' ),
-						'help'  => __( 'Boş bırakırsanız site yöneticisinin adresi kullanılır.', 'magaza-bekcisi' ),
+						'help'  => __( 'Boş bırakırsanız site yöneticisinin adresi kullanılır. Uyarıların size ulaşması için FluentSMTP gibi bir SMTP eklentisi kurulu ve ayarlı olmalı. Gönderen adresi de oradan ayarlanır.', 'magaza-bekcisi' ),
 					),
 				),
 			),
@@ -461,6 +472,8 @@ class Magaza_Bekcisi_Settings {
 				<?php endforeach; ?>
 				<?php submit_button(); ?>
 			</form>
+
+			<?php Magaza_Bekcisi_Alerts::render_test(); ?>
 
 			<?php Magaza_Bekcisi_Files::render(); ?>
 

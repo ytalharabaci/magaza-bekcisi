@@ -19,8 +19,15 @@ Ziyaretçinin ülkesini eklentiyle gelen Türkiye IP listesinden (IPv4 ve IPv6) 
 1. [Releases](https://github.com/ytalharabaci/magaza-bekcisi/releases) sayfasından `magaza-bekcisi.zip` dosyasını indirin.
 2. WordPress'te **Eklentiler > Eklenti ekle > Eklenti yükle** ile yükleyip etkinleştirin.
 3. **Ayarlar > Mağaza Bekçisi** ekranında **Önerilen ayarları uygula** düğmesine basın ya da ayarları tek tek seçin.
+4. Uyarı e-postalarının size ulaşması için [FluentSMTP](https://wordpress.org/plugins/fluent-smtp/) gibi bir SMTP eklentisi kurup ayarlayın.
 
 Kurulumdan sonra ülkeye göre hiçbir şey kapalı değildir, siz açana kadar kimse engellenmez.
+
+## Uyarı e-postaları
+
+Eklenti e-postaları WordPress'in kendi gönderme işleviyle yollar, gönderen adresi için ayrı bir ayarı yoktur. FluentSMTP kuruluysa e-postalar onun varsayılan bağlantısından gider. Bağlantıda **Force From Email** açık olsun. Ayar ekranındaki **Deneme e-postası gönder** düğmesiyle uyarıların ulaştığını görebilirsiniz.
+
+SMTP eklentisi yoksa e-postalar doğrudan sunucudan gider, spam klasörüne düşebilir ya da hiç ulaşmayabilir. Eklentinin diğer özellikleri bundan etkilenmez.
 
 ## Panele giremiyorsanız
 

@@ -36,11 +36,12 @@ class Magaza_Bekcisi_Alerts {
 	 * Register hooks.
 	 */
 	public static function init() {
+		$to       = Magaza_Bekcisi_Settings::get( 'alert_email' );
+		self::$to = (string) ( $to ? $to : get_option( 'admin_email' ) );
+		add_action( 'admin_post_magaza_bekcisi_test_mail', array( __CLASS__, 'handle_test' ) );
 		if ( ! Magaza_Bekcisi_Settings::get( 'alerts' ) ) {
 			return;
 		}
-		$to       = Magaza_Bekcisi_Settings::get( 'alert_email' );
-		self::$to = (string) ( $to ? $to : get_option( 'admin_email' ) );
 		add_action( 'updated_option', array( __CLASS__, 'on_option' ), 10, 3 );
 		add_action( 'added_option', array( __CLASS__, 'on_new_option' ), 10, 2 );
 		add_action( 'shutdown', array( __CLASS__, 'send_changes' ), 5 );
@@ -255,10 +256,61 @@ class Magaza_Bekcisi_Alerts {
 	}
 
 	/**
+	 * "Send a test e-mail" button.
+	 */
+	public static function handle_test() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Bu işlem için yetkiniz yok.', 'magaza-bekcisi' ), 403 );
+		}
+		check_admin_referer( 'magaza_bekcisi_test_mail' );
+		$reason = '';
+		add_action(
+			'wp_mail_failed',
+			static function ( $error ) use ( &$reason ) {
+				$reason = $error->get_error_message();
+			}
+		);
+		$sent = self::send(
+			__( 'Deneme e-postası', 'magaza-bekcisi' ),
+			__( 'Bu e-postayı okuyorsanız Mağaza Bekçisi uyarıları size ulaşıyor. Spam klasöründe bulduysanız e-posta ayarlarınızı gözden geçirin.', 'magaza-bekcisi' )
+		);
+		if ( $sent ) {
+			/* translators: %s: e-mail address. */
+			$text = sprintf( __( 'Deneme e-postası %s adresine gönderildi. Birkaç dakika içinde gelmezse spam klasörüne ve SMTP eklentinizin kayıtlarına bakın.', 'magaza-bekcisi' ), self::$to );
+		} else {
+			/* translators: %s: reason. */
+			$text = sprintf( __( 'Deneme e-postası gönderilemedi. SMTP eklentinizin ayarlarını denetleyin. %s', 'magaza-bekcisi' ), wp_strip_all_tags( $reason ) );
+		}
+		Magaza_Bekcisi_Settings::redirect_with_notice( 'test_mail', $text, $sent ? 'success' : 'error' );
+	}
+
+	/**
+	 * Print the test button.
+	 */
+	public static function render_test() {
+		?>
+		<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+			<input type="hidden" name="action" value="magaza_bekcisi_test_mail">
+			<?php wp_nonce_field( 'magaza_bekcisi_test_mail' ); ?>
+			<p>
+				<button type="submit" class="button"><?php esc_html_e( 'Deneme e-postası gönder', 'magaza-bekcisi' ); ?></button>
+				<span class="description">
+					<?php
+					/* translators: %s: e-mail address. */
+					echo esc_html( sprintf( __( 'Kayıtlı adrese gider: %s. Adresi değiştirdiyseniz önce kaydedin.', 'magaza-bekcisi' ), self::$to ) );
+					?>
+				</span>
+			</p>
+		</form>
+		<?php
+	}
+
+	/**
 	 * @param string $subject Subject.
 	 * @param string $message Plain text body.
+	 * @return bool Whether the message was handed over. It may still be lost on the way.
 	 */
 	private static function send( $subject, $message ) {
-		wp_mail( self::$to, '[' . wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) . '] ' . $subject, $message );
+		return wp_mail( self::$to, '[' . wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) . '] ' . $subject, $message );
 	}
 }
