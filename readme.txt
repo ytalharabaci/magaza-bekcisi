@@ -34,10 +34,6 @@ The settings screen is in Turkish.
 
 This plugin is not affiliated with WooCommerce, PayTR, iyzico, Geliver, FluentSMTP or Cloudflare.
 
-= Türkçe =
-
-Yalnızca Türkiye'ye satış yapan WooCommerce mağazaları içindir. Yurt dışından girişi, siparişi ya da tüm siteyi kapatır. Hatalı şifre ve sipariş denemelerini sınırlar. Açıkta kalan yedekleri ve ayar dosyalarını bulup kapatır, havale hesabı (IBAN) ya da ödeme ayarı değişince haber verir. Ayarlar > Mağaza Bekçisi ekranından yönetilir. Ziyaretçi IP adresini hiçbir dış servise göndermez.
-
 == Frequently Asked Questions ==
 
 = I am abroad and cannot sign in =

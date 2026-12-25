@@ -57,10 +57,10 @@ Version is written in three places: plugin header, `MAGAZA_BEKCISI_VERSION`, `St
 - [ ] Then turn the v1.0.0 prerelease into a normal release, or publish 1.1.0
 
 ### Before submitting to WordPress.org
-- [ ] Check whether WordPress.org accepts Turkish source texts and what language `readme.txt` must be in
+- [x] `readme.txt` must be in English. No rule found against Turkish screen texts, reviewers may still ask for English
 - [x] Run the Plugin Check plugin and fix what it reports (1.1.0: no errors, repeat before submitting)
 - [ ] Confirm the RIPE NCC terms allow shipping the derived IP list under a GPL-compatible licence
-- [ ] Confirm the WordPress.org user name in `Contributors` in `readme.txt`
+- [x] Confirm the WordPress.org user name in `Contributors` in `readme.txt`
 - [ ] Turn on two-factor sign-in for the WordPress.org account
 - [ ] Add screenshots, icon and banner (they go to the SVN `assets` folder, not in the plugin)
 - [ ] Add automated tests for IP ranges, order rules and locks, and run them with GitHub Actions
