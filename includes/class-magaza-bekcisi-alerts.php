@@ -311,6 +311,15 @@ class Magaza_Bekcisi_Alerts {
 	 * @return bool Whether the message was handed over. It may still be lost on the way.
 	 */
 	private static function send( $subject, $message ) {
+		/* translators: %s: what happened. */
+		$subject = sprintf( __( 'Mağaza Bekçinizden haber var: %s', 'magaza-bekcisi' ), $subject );
+		// The sender is often the store's order address, so the message has to say who wrote it.
+		$message .= "\n\n-- \n" . sprintf(
+			/* translators: 1: site address, 2: address of the settings screen. */
+			__( "Bu e-postayı %1\$s sitenizdeki Mağaza Bekçisi eklentisi gönderdi.\nUyarı ayarları: %2\$s", 'magaza-bekcisi' ),
+			home_url(),
+			Magaza_Bekcisi_Settings::url()
+		);
 		return wp_mail( self::$to, '[' . wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) . '] ' . $subject, $message );
 	}
 }

@@ -3,7 +3,7 @@
  * Plugin Name:       Mağaza Bekçisi
  * Plugin URI:        https://github.com/ytalharabaci/magaza-bekcisi
  * Description:       Blocks sign-ins, orders or all visits from outside Turkey and limits login and order attempts. Made for WooCommerce stores that sell only in Turkey.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Yusuf Talha ARABACI
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MAGAZA_BEKCISI_VERSION', '1.1.0' );
+define( 'MAGAZA_BEKCISI_VERSION', '1.1.1' );
 define( 'MAGAZA_BEKCISI_FILE', __FILE__ );
 define( 'MAGAZA_BEKCISI_DIR', plugin_dir_path( __FILE__ ) );
 

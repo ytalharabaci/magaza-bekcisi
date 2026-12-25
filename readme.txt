@@ -4,7 +4,7 @@ Tags: woocommerce, security, country block, login limit, turkey
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,9 @@ Changes made through WordPress are. A change made directly in the database is no
 IP addresses are used only as short-lived hashed counters. For managers, a hash of the first part of the address is kept to recognise new networks. Both are personal data under KVKK and GDPR, so mention them in your privacy policy.
 
 == Changelog ==
+
+= 1.1.1 =
+* Alert e-mails now say that they come from Mağaza Bekçisi and link to the settings.
 
 = 1.1.0 =
 * New: finds exposed backups and configuration files, and can close them with server rules.
