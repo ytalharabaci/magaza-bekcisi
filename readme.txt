@@ -4,7 +4,7 @@ Tags: woocommerce, security, country block, login limit, turkey
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,6 +87,9 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 3. The file check lists backups and configuration files that are open to the web.
 
 == Changelog ==
+
+= 1.1.2 =
+* Fix: the file check no longer shows an old result after file protection is turned on or off.
 
 = 1.1.1 =
 * Alert e-mails now say that they come from Mağaza Bekçisi and link to the settings.

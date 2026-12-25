@@ -96,6 +96,8 @@ class Magaza_Bekcisi_Files {
 	 * Write the rules, and take them back if the site stops working.
 	 */
 	private static function apply() {
+		// The last check describes the files before this change.
+		delete_transient( self::SCAN );
 		$error = self::write_checked();
 		if ( '' === $error ) {
 			return;
@@ -161,6 +163,7 @@ class Magaza_Bekcisi_Files {
 	 * Remove our rules and leave everything else in the files as it was.
 	 */
 	public static function remove() {
+		delete_transient( self::SCAN );
 		delete_option( self::STATUS );
 		$fs = self::filesystem();
 		if ( ! $fs || is_multisite() ) {
