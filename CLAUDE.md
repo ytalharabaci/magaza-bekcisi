@@ -62,7 +62,7 @@ Version is written in three places: plugin header, `MAGAZA_BEKCISI_VERSION`, `St
 - [ ] Confirm the RIPE NCC terms allow shipping the derived IP list under a GPL-compatible licence
 - [x] Confirm the WordPress.org user name in `Contributors` in `readme.txt`
 - [ ] Turn on two-factor sign-in for the WordPress.org account
-- [ ] Add screenshots to `.wordpress-org/`. Icon and banner are there, drawn by `.wordpress-org/source/build.mjs` (all go to the SVN `assets` folder, not in the plugin)
+- [x] Icon, banner and screenshots are in `.wordpress-org/`. Icon and banner are drawn by `.wordpress-org/source/build.mjs` (all go to the SVN `assets` folder, not in the plugin)
 - [ ] Add automated tests for IP ranges, order rules and locks, and run them with GitHub Actions
 
 ### Later

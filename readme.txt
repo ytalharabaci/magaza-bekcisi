@@ -18,7 +18,15 @@ Mağaza Bekçisi ("Store Guard" in Turkish) is for WooCommerce stores that sell 
 * Ordering (classic checkout, checkout block and the pay page)
 * The whole site
 
-It also limits wrong passwords, order attempts and requests per minute, hides user names, can close XML-RPC and application passwords, and e-mails you when a manager signs in from a new network.
+It also limits wrong passwords, order attempts and requests per minute, and e-mails you when a manager signs in from a new network.
+
+**WordPress hardening.** Each of these is a separate setting:
+
+* Close XML-RPC and pingbacks
+* Close application passwords
+* Hide user names (author pages and the public user list)
+* Turn off the theme and plugin code editor, updates keep working
+* Send basic security headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy), leaving out the ones your server already sends
 
 **Critical files.** Finds backups, configuration files and PHP files that are open to the web. If you turn it on, it writes rules to .htaccess that close them, tests the site and takes the rules back if something breaks. On nginx it shows the rules to add by hand.
 
@@ -71,6 +79,12 @@ Changes made through WordPress are. A change made directly in the database is no
 = Which data is stored? =
 
 IP addresses are used only as short-lived hashed counters. For managers, a hash of the first part of the address is kept to recognise new networks. Both are personal data under KVKK and GDPR, so mention them in your privacy policy.
+
+== Screenshots ==
+
+1. Rules for visitors from abroad, and the button that applies the recommended settings.
+2. WordPress hardening, file protection and alert settings.
+3. The file check lists backups and configuration files that are open to the web.
 
 == Changelog ==
 
