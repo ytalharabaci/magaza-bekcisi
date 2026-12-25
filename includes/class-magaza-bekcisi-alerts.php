@@ -1,6 +1,6 @@
 <?php
 /**
- * E-mails the store owner about manager sign-ins from a new network and new managers.
+ * E-mails the store owner about manager sign-ins from a new network, new managers and changed payment settings.
  *
  * @package MagazaBekcisi
  */
@@ -12,12 +12,38 @@ class Magaza_Bekcisi_Alerts {
 	const NETWORKS_KEY = '_magaza_bekcisi_networks';
 
 	/**
+	 * Address in use when the request started: whoever changes the address cannot redirect the alert about it.
+	 *
+	 * @var string
+	 */
+	private static $to = '';
+
+	/**
+	 * Lines for the e-mail about changed settings.
+	 *
+	 * @var string[]
+	 */
+	private static $changes = array();
+
+	/**
+	 * Changed field names by option, for options that may belong to a payment method.
+	 *
+	 * @var array<string, string[]>
+	 */
+	private static $fields = array();
+
+	/**
 	 * Register hooks.
 	 */
 	public static function init() {
 		if ( ! Magaza_Bekcisi_Settings::get( 'alerts' ) ) {
 			return;
 		}
+		$to       = Magaza_Bekcisi_Settings::get( 'alert_email' );
+		self::$to = (string) ( $to ? $to : get_option( 'admin_email' ) );
+		add_action( 'updated_option', array( __CLASS__, 'on_option' ), 10, 3 );
+		add_action( 'added_option', array( __CLASS__, 'on_new_option' ), 10, 2 );
+		add_action( 'shutdown', array( __CLASS__, 'send_changes' ), 5 );
 		add_action( 'wp_login', array( __CLASS__, 'on_login' ), 20, 2 );
 		add_action( 'add_user_role', array( __CLASS__, 'on_role' ), 10, 2 );
 		add_action( 'set_user_role', array( __CLASS__, 'on_role' ), 10, 2 );
@@ -45,10 +71,10 @@ class Magaza_Bekcisi_Alerts {
 		update_user_meta( $user->ID, self::NETWORKS_KEY, array_slice( $known, -20 ) );
 
 		self::send(
-			__( 'Admin sign-in from a new network', 'magaza-bekcisi' ),
+			__( 'Yönetim paneline yeni bir ağdan giriş yapıldı', 'magaza-bekcisi' ),
 			sprintf(
 				/* translators: 1: user name, 2: IP address, 3: date. */
-				__( "User: %1\$s\nIP: %2\$s\nDate: %3\$s\n\nIf this was not you, change your password now and sign out all other sessions on your profile page.", 'magaza-bekcisi' ),
+				__( "Kullanıcı: %1\$s\nIP: %2\$s\nTarih: %3\$s\n\nBu siz değilseniz şifrenizi hemen değiştirin ve profil sayfanızdan diğer oturumları kapatın.", 'magaza-bekcisi' ),
 				$user->user_login,
 				$ip,
 				wp_date( 'd.m.Y H:i' )
@@ -68,10 +94,10 @@ class Magaza_Bekcisi_Alerts {
 		}
 		$user = get_userdata( $user_id );
 		self::send(
-			__( 'A user was given manager rights', 'magaza-bekcisi' ),
+			__( 'Bir kullanıcıya yönetici yetkisi verildi', 'magaza-bekcisi' ),
 			sprintf(
 				/* translators: 1: user name, 2: role, 3: date. */
-				__( "User: %1\$s\nRole: %2\$s\nDate: %3\$s\n\nIf this was not you, delete the account and change all passwords.", 'magaza-bekcisi' ),
+				__( "Kullanıcı: %1\$s\nYetki: %2\$s\nTarih: %3\$s\n\nBunu siz yapmadıysanız hesabı silin ve tüm şifreleri değiştirin.", 'magaza-bekcisi' ),
 				$user ? $user->user_login : $user_id,
 				$role,
 				wp_date( 'd.m.Y H:i' )
@@ -80,11 +106,159 @@ class Magaza_Bekcisi_Alerts {
 	}
 
 	/**
+	 * @param string $option Option name.
+	 * @param mixed  $value  Value.
+	 */
+	public static function on_new_option( $option, $value ) {
+		self::on_option( $option, '', $value );
+	}
+
+	/**
+	 * Note a change that decides where money or control goes. Setting values may be secret keys, so only
+	 * harmless ones are written out.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $old    Old value.
+	 * @param mixed  $value  New value.
+	 */
+	public static function on_option( $option, $old, $value ) {
+		if ( 'woocommerce_bacs_accounts' === $option ) {
+			$from = self::accounts( $old );
+			$to   = self::accounts( $value );
+			if ( array_keys( $from ) !== array_keys( $to ) ) {
+				/* translators: 1: old accounts, 2: new accounts. */
+				self::$changes[] = sprintf( __( 'Havale hesapları (IBAN): %1$s → %2$s', 'magaza-bekcisi' ), $from ? implode( ', ', $from ) : '-', $to ? implode( ', ', $to ) : '-' );
+			}
+			return;
+		}
+
+		if ( Magaza_Bekcisi_Settings::OPTION === $option ) {
+			$old   = array_merge( Magaza_Bekcisi_Settings::DEFAULTS, (array) $old );
+			$value = array_merge( Magaza_Bekcisi_Settings::DEFAULTS, (array) $value );
+			if ( $old['alerts'] && ! $value['alerts'] ) {
+				self::$changes[] = __( 'Mağaza Bekçisi uyarıları kapatıldı', 'magaza-bekcisi' );
+			}
+			if ( $old['alert_email'] !== $value['alert_email'] ) {
+				/* translators: %s: e-mail address. */
+				self::$changes[] = sprintf( __( 'Uyarıların gönderileceği adres: %s', 'magaza-bekcisi' ), $value['alert_email'] ? $value['alert_email'] : get_option( 'admin_email' ) );
+			}
+			return;
+		}
+
+		if ( in_array( $option, array( 'admin_email', 'users_can_register', 'default_role', 'siteurl', 'home' ), true ) ) {
+			if ( is_scalar( $old ) && is_scalar( $value ) ) {
+				self::$changes[] = self::label( $option ) . ': ' . ( '' === (string) $old ? '-' : $old ) . ' → ' . ( '' === (string) $value ? '-' : $value );
+			}
+			return;
+		}
+
+		/**
+		 * Filters other options to watch, for payment plugins that store settings under their own name.
+		 *
+		 * @param array<string, string> $options Label by option name.
+		 */
+		$more = (array) apply_filters( 'magaza_bekcisi_watched_options', array() );
+		if ( isset( $more[ $option ] ) ) {
+			self::$changes[] = (string) $more[ $option ];
+		} elseif ( preg_match( '/^woocommerce_.+_settings$/', $option ) && ! wp_doing_cron() ) {
+			$old   = (array) $old;
+			$value = (array) $value;
+			foreach ( array_keys( $old + $value ) as $field ) {
+				if ( ( $old[ $field ] ?? '' ) !== ( $value[ $field ] ?? '' ) ) {
+					self::$fields[ $option ][] = (string) $field;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Name of a site setting. Asked for only when one changes: this runs on every option update, also
+	 * before WordPress is ready to load texts.
+	 *
+	 * @param string $option Option name.
+	 * @return string
+	 */
+	private static function label( $option ) {
+		$labels = array(
+			'admin_email'        => __( 'Site yöneticisinin e-posta adresi', 'magaza-bekcisi' ),
+			'users_can_register' => __( 'Herkes üye olabilir', 'magaza-bekcisi' ),
+			'default_role'       => __( 'Yeni üyelerin yetkisi', 'magaza-bekcisi' ),
+			'siteurl'            => __( 'WordPress adresi', 'magaza-bekcisi' ),
+			'home'               => __( 'Site adresi', 'magaza-bekcisi' ),
+		);
+		return $labels[ $option ];
+	}
+
+	/**
+	 * Bank accounts in a comparable form.
+	 *
+	 * @param mixed $accounts Value of woocommerce_bacs_accounts.
+	 * @return array<string, string> Last four digits by full details, sorted.
+	 */
+	private static function accounts( $accounts ) {
+		$list = array();
+		foreach ( is_array( $accounts ) ? $accounts : array() as $account ) {
+			$account = (array) $account;
+			$number  = strtoupper( preg_replace( '/\s+/', '', (string) ( ! empty( $account['iban'] ) ? $account['iban'] : ( $account['account_number'] ?? '' ) ) ) );
+			$list[ trim( (string) ( $account['account_name'] ?? '' ) ) . '|' . $number ] = '…' . substr( $number, -4 );
+		}
+		ksort( $list );
+		return $list;
+	}
+
+	/**
+	 * One e-mail for everything that changed in this request.
+	 */
+	public static function send_changes() {
+		// Shipping methods and e-mails share the option name pattern, so ask WooCommerce which are payment methods.
+		if ( self::$fields && function_exists( 'WC' ) && did_action( 'woocommerce_init' ) ) {
+			$fields = self::$fields;
+			foreach ( WC()->payment_gateways()->payment_gateways() as $gateway ) {
+				$option = $gateway->get_option_key();
+				if ( ! isset( $fields[ $option ] ) ) {
+					continue;
+				}
+				// A plugin renewing its own token on visitor requests must not send a message every hour.
+				$key = 'mbekci_pay_' . md5( $option . implode( ',', $fields[ $option ] ) );
+				if ( ! is_user_logged_in() ) {
+					if ( get_transient( $key ) ) {
+						continue;
+					}
+					set_transient( $key, 1, DAY_IN_SECONDS );
+				}
+				$names = array();
+				foreach ( $fields[ $option ] as $field ) {
+					$title   = wp_strip_all_tags( (string) ( $gateway->form_fields[ $field ]['title'] ?? '' ) );
+					$names[] = '' !== $title ? $title : $field;
+				}
+				/* translators: 1: payment method, 2: changed fields. */
+				self::$changes[] = sprintf( __( 'Ödeme yöntemi “%1$s”: %2$s', 'magaza-bekcisi' ), wp_strip_all_tags( $gateway->get_method_title() ), implode( ', ', $names ) );
+			}
+		}
+		if ( ! self::$changes ) {
+			return;
+		}
+		$user = wp_get_current_user();
+		$ip   = Magaza_Bekcisi_Visitor::ip();
+		self::send(
+			__( 'Önemli bir ayar değişti', 'magaza-bekcisi' ),
+			sprintf(
+				/* translators: 1: list of changes, 2: user name, 3: IP address, 4: date. */
+				__( "%1\$s\n\nKullanıcı: %2\$s\nIP: %3\$s\nTarih: %4\$s\n\nBunu siz yapmadıysanız ayarı hemen düzeltin, tüm şifreleri değiştirin ve yönetici hesaplarını denetleyin.", 'magaza-bekcisi' ),
+				'- ' . implode( "\n- ", array_unique( self::$changes ) ),
+				$user->exists() ? $user->user_login : __( 'oturum açılmamış', 'magaza-bekcisi' ),
+				'' !== $ip ? $ip : '-',
+				wp_date( 'd.m.Y H:i' )
+			)
+		);
+		self::$changes = array();
+	}
+
+	/**
 	 * @param string $subject Subject.
 	 * @param string $message Plain text body.
 	 */
 	private static function send( $subject, $message ) {
-		$to = Magaza_Bekcisi_Settings::get( 'alert_email' );
-		wp_mail( $to ? $to : get_option( 'admin_email' ), '[' . wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) . '] ' . $subject, $message );
+		wp_mail( self::$to, '[' . wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) . '] ' . $subject, $message );
 	}
 }

@@ -3,6 +3,7 @@
 .gitattributes
 .distignore
 bin
+configs
 CLAUDE.md
 README.md
 node_modules

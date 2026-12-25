@@ -30,7 +30,7 @@ class Magaza_Bekcisi_Requests {
 		// The login screen has its own rule.
 		if ( Magaza_Bekcisi_Settings::get( 'foreign_site' ) && 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) && Magaza_Bekcisi_Visitor::is_foreign() && ! self::is_search_engine() ) {
 			self::no_cache();
-			wp_die( esc_html( Magaza_Bekcisi_Settings::site_message() ), esc_html__( 'Access closed', 'magaza-bekcisi' ), array( 'response' => 403 ) );
+			wp_die( esc_html( Magaza_Bekcisi_Settings::site_message() ), esc_html__( 'Erişim kapalı', 'magaza-bekcisi' ), array( 'response' => 403 ) );
 		}
 
 		$limit = (int) Magaza_Bekcisi_Settings::get( Magaza_Bekcisi_Visitor::is_foreign() ? 'rate_foreign' : 'rate_turkey' );
@@ -43,7 +43,7 @@ class Magaza_Bekcisi_Requests {
 		if ( $hits > $limit && ! self::is_search_engine() ) {
 			self::no_cache();
 			header( 'Retry-After: 60' );
-			wp_die( esc_html__( 'Too many requests. Please try again in a minute.', 'magaza-bekcisi' ), esc_html__( 'Too many requests', 'magaza-bekcisi' ), array( 'response' => 429 ) );
+			wp_die( esc_html__( 'Çok fazla istek gönderildi. Lütfen bir dakika sonra yeniden deneyin.', 'magaza-bekcisi' ), esc_html__( 'Çok fazla istek', 'magaza-bekcisi' ), array( 'response' => 429 ) );
 		}
 	}
 
@@ -75,7 +75,11 @@ class Magaza_Bekcisi_Requests {
 	 *
 	 * @return bool
 	 */
-	private static function is_exempt_path() {
+	public static function is_exempt_path() {
+		// WordPress prefers a posted route to the one in the address, so the address proves nothing here.
+		if ( isset( $_POST['rest_route'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return false;
+		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( ! empty( $_GET['wc-api'] ) ) {
 			return true;

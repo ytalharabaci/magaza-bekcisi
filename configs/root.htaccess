@@ -1,0 +1,47 @@
+# Örnek: sitenin .htaccess dosyasında "# BEGIN WordPress" satırının üstüne ekleyin.
+# example.com.tr yazan yerleri kendi alan adınızla değiştirin.
+
+# 1. HTTPS ve tek adres (www). SSL sertifikası çalışmıyorsa eklemeyin.
+# Cloudflare "Flexible" SSL ile kullanmayın, sonsuz yönlendirme olur.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{HTTPS} !=on [OR]
+    RewriteCond %{HTTP_HOST} !^www\.example\.com\.tr$ [NC]
+    RewriteRule ^ https://www.example.com.tr%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# 2. WordPress'in doğrudan açılması gerekmeyen iç dosyaları. WordPress alan adının kökünde olmalı.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^wp-admin/includes/ - [F,L]
+    RewriteRule !^wp-includes/ - [S=3]
+    RewriteRule ^wp-includes/[^/]+\.php$ - [F,L]
+    RewriteRule ^wp-includes/js/tinymce/langs/.+\.php - [F,L]
+    RewriteRule ^wp-includes/theme-compat/ - [F,L]
+</IfModule>
+
+# 3. HSTS: tarayıcı siteyi bir daha HTTPS dışında açmaz ve bu geri alınamaz.
+# Önce 1 gün (86400) ile deneyin, sorun yoksa 1 yıla (31536000) çıkarın. Açmak için # işaretini silin.
+<IfModule mod_headers.c>
+    # Header always set Strict-Transport-Security "max-age=86400"
+</IfModule>
+
+# 4. Sıkıştırma
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript
+    AddOutputFilterByType DEFLATE application/javascript application/json application/xml application/rss+xml image/svg+xml
+</IfModule>
+
+# 5. Tarayıcı önbelleği. Önbellek eklentiniz bunu yapıyorsa eklemeyin.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 year"
+    ExpiresByType text/javascript "access plus 1 year"
+    ExpiresByType application/javascript "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+    ExpiresByType font/woff2 "access plus 1 year"
+</IfModule>

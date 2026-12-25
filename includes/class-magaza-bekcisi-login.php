@@ -18,6 +18,7 @@ class Magaza_Bekcisi_Login {
 	public static function init() {
 		add_action( 'login_init', array( __CLASS__, 'close_screen_abroad' ), 1 );
 		add_filter( 'authenticate', array( __CLASS__, 'refuse_abroad' ), 100, 3 );
+		add_action( 'wp_authenticate_application_password_errors', array( __CLASS__, 'refuse_app_password_abroad' ) );
 		add_filter( 'woocommerce_registration_errors', array( __CLASS__, 'refuse_registration_abroad' ) );
 
 		add_filter( 'authenticate', array( __CLASS__, 'refuse_locked' ), 101, 3 );
@@ -44,7 +45,7 @@ class Magaza_Bekcisi_Login {
 			return;
 		}
 		nocache_headers();
-		wp_die( esc_html__( 'Signing in is only possible from Turkey.', 'magaza-bekcisi' ), esc_html__( 'Sign-in closed', 'magaza-bekcisi' ), array( 'response' => 403 ) );
+		wp_die( esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ), esc_html__( 'Giriş kapalı', 'magaza-bekcisi' ), array( 'response' => 403 ) );
 	}
 
 	/**
@@ -59,7 +60,19 @@ class Magaza_Bekcisi_Login {
 		if ( ( '' === (string) $username && '' === (string) $password ) || ! self::is_closed() ) {
 			return $user;
 		}
-		return new WP_Error( 'magaza_bekcisi_foreign', esc_html__( 'Signing in is only possible from Turkey.', 'magaza-bekcisi' ) );
+		return new WP_Error( 'magaza_bekcisi_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ) );
+	}
+
+	/**
+	 * Application passwords skip the "authenticate" filter. Wrong ones are not counted: they are too long
+	 * to guess, and a site behind an HTTP password would lock its own owner out.
+	 *
+	 * @param WP_Error $error Errors so far.
+	 */
+	public static function refuse_app_password_abroad( $error ) {
+		if ( self::is_closed() && ! Magaza_Bekcisi_Requests::is_exempt_path() ) {
+			$error->add( 'magaza_bekcisi_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ), array( 'status' => 403 ) );
+		}
 	}
 
 	/**
@@ -68,7 +81,7 @@ class Magaza_Bekcisi_Login {
 	 */
 	public static function refuse_registration_abroad( $errors ) {
 		if ( $errors instanceof WP_Error && self::is_closed() ) {
-			$errors->add( 'magaza_bekcisi_foreign', esc_html__( 'Signing in is only possible from Turkey.', 'magaza-bekcisi' ) );
+			$errors->add( 'magaza_bekcisi_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ) );
 		}
 		return $errors;
 	}
@@ -101,7 +114,7 @@ class Magaza_Bekcisi_Login {
 		return new WP_Error(
 			'magaza_bekcisi_locked',
 			/* translators: %d: minutes. */
-			esc_html( sprintf( __( 'Too many wrong passwords. Please try again in %d minutes.', 'magaza-bekcisi' ), (int) ceil( $left / 60 ) ) )
+			esc_html( sprintf( __( 'Çok fazla hatalı şifre girildi. Lütfen %d dakika sonra yeniden deneyin.', 'magaza-bekcisi' ), (int) ceil( $left / 60 ) ) )
 		);
 	}
 

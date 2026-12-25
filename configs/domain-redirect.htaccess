@@ -1,0 +1,8 @@
+# Örnek: ikinci alan adının (eski-example.com) klasöründeki .htaccess dosyası.
+# Tüm sayfaları asıl siteye yönlendirir. SSL yenilemesi için /.well-known/ açık kalır.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{HTTP_HOST} ^(www\.)?eski-example\.com$ [NC]
+    RewriteRule ^(.*)$ https://www.example.com.tr/$1 [L,R=301]
+</IfModule>

@@ -8,4 +8,6 @@
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 delete_option( 'magaza_bekcisi' );
+delete_option( 'magaza_bekcisi_files' );
+delete_option( 'magaza_bekcisi_headers' );
 delete_metadata( 'user', 0, '_magaza_bekcisi_networks', '', true );

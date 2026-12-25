@@ -49,7 +49,7 @@ class Magaza_Bekcisi_Orders {
 		$key   = 'mbekci_order_' . md5( Magaza_Bekcisi_Visitor::ip() );
 		$count = (int) get_transient( $key ) + 1;
 		set_transient( $key, $count, self::WINDOW );
-		return $count > $limit ? __( 'Too many order attempts. Please try again in 10 minutes.', 'magaza-bekcisi' ) : '';
+		return $count > $limit ? __( 'Çok fazla sipariş denemesi yapıldı. Lütfen 10 dakika sonra yeniden deneyin.', 'magaza-bekcisi' ) : '';
 	}
 
 	/**
