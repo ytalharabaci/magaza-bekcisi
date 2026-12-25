@@ -2,6 +2,7 @@
 *.mo binary
 /bin export-ignore
 /configs export-ignore
+/.wordpress-org export-ignore
 /CLAUDE.md export-ignore
 /README.md export-ignore
 /.gitignore export-ignore

@@ -4,6 +4,7 @@
 .distignore
 bin
 configs
+.wordpress-org
 CLAUDE.md
 README.md
 node_modules
