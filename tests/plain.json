@@ -1,7 +1,0 @@
-{
-	"preferredVersions": { "php": "8.3", "wp": "latest" },
-	"steps": [
-		{ "step": "activatePlugin", "pluginPath": "magaza-bekcisi/magaza-bekcisi.php" },
-		{ "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; mbekci_lab_setup();" }
-	]
-}

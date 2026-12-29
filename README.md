@@ -9,8 +9,8 @@ Yalnızca Türkiye'ye satış yapan WooCommerce mağazaları için açık kaynak
 - **Yurt dışı kuralları:** giriş, sipariş ve tüm site ayrı ayrı kapatılabilir.
 - **Sınırlar:** hatalı şifre, sipariş denemesi ve dakikadaki istek sayısı.
 - **WordPress:** XML-RPC'yi ve uygulama şifrelerini kapatır, kullanıcı adlarını gizler.
-- **Dosyalar:** açıkta kalan yedekleri, ayar dosyalarını ve yüklemeler klasöründeki PHP dosyalarını bulur. İsterseniz `.htaccess` kurallarıyla kapatır, site bozulursa kuralları geri alır.
-- **Uyarılar:** yeni bir ağdan yönetici girişi olduğunda, birine yönetici yetkisi verildiğinde, havale hesabı (IBAN) ya da ödeme ayarı değiştiğinde e-posta gönderir.
+- **Dosyalar:** açıkta kalan yedekleri, günlükleri, ayar dosyalarını ve yüklemeler klasöründeki PHP dosyalarını bulur. İsterseniz `.htaccess` kurallarıyla kapatır, site bozulursa kuralları geri alır.
+- **Uyarılar:** yeni bir ağdan yönetici girişi olduğunda, birine yönetici yetkisi verildiğinde, yeni eklenti ya da tema kurulduğunda, havale hesabı (IBAN) ya da ödeme ayarı değiştiğinde, bir koruma kapatıldığında e-posta gönderir.
 
 Ziyaretçinin ülkesini eklentiyle gelen Türkiye IP listesinden (IPv4 ve IPv6) bulur, IP adresini hiçbir dış servise göndermez. PayTR, iyzico, Geliver ve WooCommerce API bağlantıları engellenmez.
 
@@ -37,9 +37,16 @@ Yurt dışındaysanız `wp-config.php` dosyasına şu satırı ekleyin, dönünc
 define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );
 ```
 
+Hatalı şifre yüzünden kilitlendiyseniz kilidin bitmesini bekleyin ya da şu satırı ekleyin, girince silin:
+
+```php
+define( 'MAGAZA_BEKCISI_UNLOCK', true );
+```
+
 ## Sınırları
 
 - Türkiye'de VPN kullanan müşteri yurt dışında görünür. Türkiye'deki bir VPN sunucusunu kullanan yabancı ise engellenmez.
+- IP listesi adresin kayıtlı olduğu ülkeyi gösterir. Başka ülkede kayıtlı bir adresi Türkiye'de kullandıran internet sağlayıcısının müşterisi yurt dışında görünür. Böyle bir müşterinin adresini izin verilenlere ekleyin.
 - Sayfa önbelleği varsa "tüm site" kuralı önbellekteki sayfaları kapatamaz. Giriş ve sipariş kuralları bundan etkilenmez.
 - Ülkesi belirlenemeyen ziyaretçi engellenmez.
 - Sunucu ziyaretçilerin gerçek IP adresini göremiyorsa ülke kuralları ve sınırlar çalışmaz, ayar ekranı bunu bildirir.
@@ -50,7 +57,7 @@ define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );
 
 ```sh
 node bin/update-ip-list.mjs       # Türkiye IP listesini yeniler
-node --test "tests/*.test.mjs"     # testler, geçici bir WordPress ve WooCommerce açar (Node 22+)
+node --test "tests/*.test.mjs"     # testler, Docker'da geçici bir mağaza açar (Docker ve Node 22+)
 git archive --format=zip --prefix=magaza-bekcisi/ -o magaza-bekcisi.zip HEAD
 ```
 

@@ -61,3 +61,10 @@ test('a lock ends', async () => {
   await later(31, options);
   assert.equal(await customer('musteri-sifre', options), 'in');
 });
+
+test('the owner can lift a lock in wp-config.php', async () => {
+  const options = { ip: '78.160.3.7', settings: { login_tries: 1 } };
+  await admin('yanlis', options);
+  assert.equal(await admin('yonetici-sifre', options), 'locked');
+  assert.equal(await admin('yonetici-sifre', { ...options, headers: { 'X-Lab-Unlock': '1' } }), 'in');
+});

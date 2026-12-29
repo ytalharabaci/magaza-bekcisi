@@ -30,3 +30,6 @@ define( 'WP_DEBUG_DISPLAY', false );
 
 // Yurt dışındayken panele giremiyorsanız açın, dönünce silin.
 // define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );
+
+// Hatalı şifre yüzünden kilitlendiyseniz açın, girince silin.
+// define( 'MAGAZA_BEKCISI_UNLOCK', true );

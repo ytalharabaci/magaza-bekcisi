@@ -4,7 +4,7 @@ Tags: woocommerce, security, country block, login limit, turkey
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,7 +30,7 @@ It also limits wrong passwords, order attempts and requests per minute, and e-ma
 
 **Critical files.** Finds backups, configuration files and PHP files that are open to the web. If you turn it on, it writes rules to .htaccess that close them, tests the site and takes the rules back if something breaks. On nginx it shows the rules to add by hand.
 
-**Payment settings.** E-mails you when the bank account (IBAN), a payment method, the site address or the administrator address changes, so nobody can quietly redirect your money.
+**Payment settings.** E-mails you when the bank account (IBAN), a payment method, the site address or the administrator address changes, so nobody can quietly redirect your money. You also hear about new plugins and about protections that are switched off.
 
 Nothing is closed by country until you turn it on under Settings > Mağaza Bekçisi. One button applies the recommended settings.
 
@@ -48,9 +48,13 @@ This plugin is not affiliated with WooCommerce, PayTR, iyzico, Geliver, FluentSM
 
 Add `define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );` to wp-config.php. Remove it when you are back.
 
+= I am locked out by wrong passwords =
+
+Wait until the lock ends, or add `define( 'MAGAZA_BEKCISI_UNLOCK', true );` to wp-config.php. Remove it after you sign in.
+
 = A customer in Turkey is blocked =
 
-They are most likely using a VPN. Write your phone number in the message for refused orders so they can reach you, or add their address to the allowed list.
+They are most likely using a VPN. The list shows where an address is registered, so an internet provider using addresses registered in another country looks foreign too. Write your phone number in the message for refused orders so they can reach you, or add their address to the allowed list.
 
 = Can a visitor abroad get around it? =
 
@@ -87,6 +91,14 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 3. The file check lists backups and configuration files that are open to the web.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: the checkout block tells shoppers abroad that orders are closed before they fill in the form.
+* New: e-mail when a plugin or theme is installed, when a rule is switched off or gets a new exception, and when this plugin is deactivated.
+* New: the file check also finds backups, logs and archives in the uploads folder and in the folders of backup plugins.
+* New: after an update the .htaccess rules are renewed by themselves. If the new rules do not work the old ones stay.
+* New: `MAGAZA_BEKCISI_UNLOCK` in wp-config.php lets an owner in who is locked out by wrong passwords.
+* Fix: hiding user names now also covers feeds and the comments and reviews written by members.
 
 = 1.1.3 =
 * Security: orders from abroad could get past the rule by writing the checkout address in capital letters.

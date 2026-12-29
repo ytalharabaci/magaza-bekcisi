@@ -119,11 +119,15 @@ class Magaza_Bekcisi_Login {
 	}
 
 	/**
-	 * Whether wrong passwords are counted for this visitor.
+	 * Whether wrong passwords are counted for this visitor. The constant is the way back in for an owner
+	 * whose address is locked.
 	 *
 	 * @return bool
 	 */
 	private static function is_limited() {
+		if ( defined( 'MAGAZA_BEKCISI_UNLOCK' ) && MAGAZA_BEKCISI_UNLOCK ) {
+			return false;
+		}
 		return (int) Magaza_Bekcisi_Settings::get( 'login_tries' ) > 0 && '' !== Magaza_Bekcisi_Visitor::counter_id() && ! Magaza_Bekcisi_Visitor::is_allowed_ip();
 	}
 

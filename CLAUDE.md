@@ -20,7 +20,7 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 | `data/turkey-ip-ranges.php` | Generated, do not edit |
 | `configs/` | Generic server examples for the owner. Not read by the plugin, not in the package |
 | `bin/guvenlik-kontrol.mjs` | Checks a live site from outside, read-only |
-| `tests/` | Tests against a throwaway WordPress (Playground). `mu-plugins/lab.php` lets them choose the visitor address and move time. Not in the package |
+| `tests/` | Tests against a throwaway WordPress in Docker (Apache and MariaDB). `mu-plugins/lab.php` lets them choose the visitor address and move time. Not in the package |
 
 ## Rules
 
@@ -34,6 +34,7 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 - Never leave a broken `.htaccess`: test after writing, restore on failure, touch only our own block. It goes on top so the owner's own rules win. Do not add what is already there (headers, HTML uploads in use).
 - Never request a PHP file found by the file check, that would run it.
 - Alert e-mails never contain setting values of payment methods, they may be secret keys.
+- Alerts about our own rules compare the settings at the start and the end of a request: saving is nested when file protection fails.
 - Escape on output, sanitize on input, check nonce and capability for every action.
 - Count visitors only with `Magaza_Bekcisi_Visitor::counter_id()`: it groups IPv6 networks and is empty behind a proxy that hides visitors. A count runs from the first attempt, it is never extended.
 - WordPress ignores the case of REST routes, so match them with the `i` flag.
@@ -44,7 +45,7 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 ```sh
 node bin/update-ip-list.mjs       # refresh the IP list
 git archive --format=zip --prefix=magaza-bekcisi/ -o magaza-bekcisi.zip HEAD
-node --test "tests/*.test.mjs"     # all tests, each file starts its own site, needs Node 22
+node --test "tests/*.test.mjs"     # all tests, each file starts its own site, needs Docker and Node 22
 npx @wp-playground/cli server --auto-mount --login   # local WordPress with the plugin
 ```
 
@@ -62,7 +63,7 @@ Version is written in three places: plugin header, `MAGAZA_BEKCISI_VERSION`, `St
 
 ### Before submitting to WordPress.org
 - [x] `readme.txt` must be in English. No rule found against Turkish screen texts, reviewers may still ask for English
-- [x] Run the Plugin Check plugin and fix what it reports (1.1.0: no errors, repeat before submitting)
+- [x] Plugin Check runs on GitHub Actions for every change
 - [ ] Confirm the RIPE NCC terms allow shipping the derived IP list under a GPL-compatible licence
 - [x] Confirm the WordPress.org user name in `Contributors` in `readme.txt`
 - [ ] Turn on two-factor sign-in for the WordPress.org account
