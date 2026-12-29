@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { later, signIn, start, stop } from './site.mjs';
+import { atOnce, later, signIn, start, stop } from './site.mjs';
 
 before(() => start('plain', 9418), { timeout: 250000 });
 after(() => stop());
@@ -67,4 +67,28 @@ test('the owner can lift a lock in wp-config.php', async () => {
   await admin('yanlis', options);
   assert.equal(await admin('yonetici-sifre', options), 'locked');
   assert.equal(await admin('yonetici-sifre', { ...options, headers: { 'X-Lab-Unlock': '1' } }), 'in');
+});
+
+// Three visitors: one round may be lucky.
+for (const ip of ['78.160.3.11', '78.160.3.12', '78.160.3.13']) {
+  test(`passwords sent at the same moment are all counted (${ip})`, async () => {
+    const options = { ip, settings: { login_tries: 5 } };
+    assert.deepEqual(await atOnce(40, () => admin('yanlis', options)), { wrong: 5, locked: 35 });
+  });
+}
+
+test('a right password among many wrong ones does not add another try', async () => {
+  const options = { ip: '78.160.3.14', settings: { login_tries: 3 } };
+  const seen = await atOnce(30, (i) => (i === 15 ? customer('musteri-sifre', options) : admin('yanlis', options)));
+  assert.equal(seen.wrong, 3, JSON.stringify(seen));
+});
+
+test('people sharing an address can sign in at the same moment', async () => {
+  const options = { ip: '78.160.3.15', settings: { login_tries: 3 } };
+  assert.deepEqual(await atOnce(15, () => customer('musteri-sifre', options)), { in: 15 });
+});
+
+test('wrong passwords are counted on a database without locks too', async () => {
+  const options = { ip: '78.160.3.16', settings: { login_tries: 1 }, headers: { 'X-Lab-No-Locks': '1' } };
+  assert.deepEqual([await admin('yanlis', options), await admin('yanlis', options)], ['wrong', 'locked']);
 });

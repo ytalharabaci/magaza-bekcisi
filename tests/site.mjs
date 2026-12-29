@@ -94,6 +94,13 @@ export const save = (settings, options) => php(`update_option( 'magaza_bekcisi',
 /** E-mails since the last call, as one text. */
 export const mails = async () => (await php("$mails = get_option( 'lab_mails', array() ); delete_option( 'lab_mails' ); return $mails;")).join('\n=====\n');
 
+/** Run something many times at once. @returns {Promise<Record<string, number>>} how often each result came */
+export const atOnce = async (times, run) => {
+  const seen = {};
+  for (const result of await Promise.all(Array.from({ length: times }, (_, i) => run(i)))) seen[result] = (seen[result] || 0) + 1;
+  return seen;
+};
+
 /** Let time pass for one visitor. */
 export const later = async (minutes, { ip }) => {
   const { text } = await request(`/?lab=later&seconds=${minutes * 60}`, { ip });
@@ -123,7 +130,7 @@ const JSON_TYPE = { 'Content-Type': 'application/json' };
 
 /** One order attempt without a cart: enough to be counted, no order is made. */
 export const attemptOrder = async (options, route = 'checkout') => {
-  const { status, text } = await request(`/wp-json/wc/store/v1/${route}`, { ...options, headers: JSON_TYPE, body: ORDER });
+  const { status, text } = await request(`/wp-json/wc/store/v1/${route}`, { ...options, headers: { ...options.headers, ...JSON_TYPE }, body: ORDER });
   if (text.includes('"magaza_bekcisi_order_refused"')) return 'refused';
   // WooCommerce itself stops the attempt after our check.
   if (text.includes('"woocommerce_rest_missing_nonce"')) return 'passed';

@@ -28,6 +28,16 @@ add_filter(
 	2
 );
 
+// A database without named locks.
+if ( ! empty( $_SERVER['HTTP_X_LAB_NO_LOCKS'] ) ) {
+	add_filter(
+		'query',
+		static function ( $query ) {
+			return false !== strpos( $query, '_LOCK(' ) ? 'SELECT no_such_function()' : $query;
+		}
+	);
+}
+
 // A server that cannot reach itself.
 if ( ! empty( $_SERVER['HTTP_X_LAB_OFFLINE'] ) ) {
 	add_filter(

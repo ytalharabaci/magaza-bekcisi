@@ -37,6 +37,7 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 - Alerts about our own rules compare the settings at the start and the end of a request: saving is nested when file protection fails.
 - Escape on output, sanitize on input, check nonce and capability for every action.
 - Count visitors only with `Magaza_Bekcisi_Visitor::counter_id()`: it groups IPv6 networks and is empty behind a proxy that hides visitors. A count runs from the first attempt, it is never extended.
+- Read and write a count between `Magaza_Bekcisi_Visitor::hold()` and `release()`, and read it only once in a request: requests sent together must not see the same old count.
 - WordPress ignores the case of REST routes, so match them with the `i` flag.
 - Nothing specific to one store (phone, e-mail, brand) belongs here.
 

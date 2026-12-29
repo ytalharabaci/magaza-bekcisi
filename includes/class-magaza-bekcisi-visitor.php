@@ -110,6 +110,45 @@ class Magaza_Bekcisi_Visitor {
 	}
 
 	/**
+	 * Name of the database lock this request holds, '' for none.
+	 *
+	 * @var string
+	 */
+	private static $held = '';
+
+	/**
+	 * Let requests of this visitor count one after another. Otherwise many requests sent at the same
+	 * moment read the same old count and get past the limit. Other visitors do not wait. When the
+	 * database has no such lock or it stays busy, the request goes on without it.
+	 */
+	public static function hold() {
+		global $wpdb;
+		$id = self::counter_id();
+		if ( '' === $id || '' !== self::$held ) {
+			return;
+		}
+		// The database server may be shared with other sites, so the name has to be our own.
+		$name   = 'mbekci_' . md5( DB_NAME . $wpdb->prefix . $id );
+		$silent = $wpdb->suppress_errors();
+		$got    = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WordPress has no function for locks.
+		$wpdb->suppress_errors( $silent );
+		if ( '1' === (string) $got ) {
+			self::$held = $name;
+		}
+	}
+
+	/**
+	 * Let the next request of this visitor count. The database does it too when a request ends.
+	 */
+	public static function release() {
+		global $wpdb;
+		if ( '' !== self::$held ) {
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::$held ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WordPress has no function for locks.
+			self::$held = '';
+		}
+	}
+
+	/**
 	 * Visitor's country.
 	 *
 	 * @return string "TR", another two-letter code, "ZZ" for "somewhere else", '' for unknown.

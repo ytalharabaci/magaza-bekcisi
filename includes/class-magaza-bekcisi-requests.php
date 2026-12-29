@@ -39,8 +39,10 @@ class Magaza_Bekcisi_Requests {
 			return;
 		}
 		$key  = 'mbekci_rate_' . md5( $id . '|' . floor( time() / 60 ) );
+		Magaza_Bekcisi_Visitor::hold();
 		$hits = (int) get_transient( $key ) + 1;
 		set_transient( $key, $hits, 90 );
+		Magaza_Bekcisi_Visitor::release();
 		if ( $hits > $limit && ! self::is_search_engine() ) {
 			self::no_cache();
 			header( 'Retry-After: 60' );
