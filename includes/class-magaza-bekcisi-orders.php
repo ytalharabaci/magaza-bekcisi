@@ -43,13 +43,21 @@ class Magaza_Bekcisi_Orders {
 			return Magaza_Bekcisi_Settings::order_message();
 		}
 		$limit = (int) Magaza_Bekcisi_Settings::get( 'order_tries' );
-		if ( $limit < 1 || '' === Magaza_Bekcisi_Visitor::ip() || Magaza_Bekcisi_Visitor::is_allowed_ip() || current_user_can( 'manage_woocommerce' ) ) {
+		$id    = Magaza_Bekcisi_Visitor::counter_id();
+		if ( $limit < 1 || '' === $id || Magaza_Bekcisi_Visitor::is_allowed_ip() || current_user_can( 'manage_woocommerce' ) ) {
 			return '';
 		}
-		$key   = 'mbekci_order_' . md5( Magaza_Bekcisi_Visitor::ip() );
-		$count = (int) get_transient( $key ) + 1;
-		set_transient( $key, $count, self::WINDOW );
-		return $count > $limit ? __( 'Çok fazla sipariş denemesi yapıldı. Lütfen 10 dakika sonra yeniden deneyin.', 'magaza-bekcisi' ) : '';
+		// The time runs from the first attempt: many shoppers can share one mobile address.
+		$seen = (array) get_transient( 'mbekci_order_' . $id );
+		if ( ( $seen['end'] ?? 0 ) <= time() ) {
+			$seen = array(
+				'end'   => time() + self::WINDOW,
+				'count' => 0,
+			);
+		}
+		++$seen['count'];
+		set_transient( 'mbekci_order_' . $id, $seen, $seen['end'] - time() );
+		return $seen['count'] > $limit ? __( 'Çok fazla sipariş denemesi yapıldı. Lütfen 10 dakika sonra yeniden deneyin.', 'magaza-bekcisi' ) : '';
 	}
 
 	/**
@@ -86,7 +94,7 @@ class Magaza_Bekcisi_Orders {
 	}
 
 	/**
-	 * Checkout block, also when the request is wrapped in a batch.
+	 * Checkout block, also when the request is wrapped in a batch. WordPress ignores the case of a route.
 	 *
 	 * @param mixed           $response Response so far.
 	 * @param array           $handler  Route handler.
@@ -94,7 +102,7 @@ class Magaza_Bekcisi_Orders {
 	 * @return mixed
 	 */
 	public static function check_store_api( $response, $handler, $request ) {
-		if ( is_wp_error( $response ) || 'POST' !== $request->get_method() || ! preg_match( '#^/wc/store(/v\d+)?/checkout(/|$)#', $request->get_route() ) ) {
+		if ( is_wp_error( $response ) || 'POST' !== $request->get_method() || ! preg_match( '#^/wc/store(/v\d+)?/checkout(/|$)#i', $request->get_route() ) ) {
 			return $response;
 		}
 		$reason = self::refusal();

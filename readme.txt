@@ -4,7 +4,7 @@ Tags: woocommerce, security, country block, login limit, turkey
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,7 +58,7 @@ Yes, with a VPN server in Turkey. The plugin removes most automated attacks, it 
 
 = Does it work with Cloudflare? =
 
-Yes. The visitor's real address is read from Cloudflare, only when the connection really comes from Cloudflare. For another reverse proxy use the `magaza_bekcisi_ip` filter.
+Yes. The visitor's real address is read from Cloudflare, only when the connection really comes from Cloudflare. For another reverse proxy use the `magaza_bekcisi_ip` filter. If the server sees only an internal address such as 10.0.0.5, country rules and limits do not work and the settings screen says so.
 
 = Does closing the whole site work with a page cache? =
 
@@ -87,6 +87,14 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 3. The file check lists backups and configuration files that are open to the web.
 
 == Changelog ==
+
+= 1.1.3 =
+* Security: orders from abroad could get past the rule by writing the checkout address in capital letters.
+* Security: signing in to a customer account no longer clears the wrong passwords tried on another account.
+* Security: IPv6 visitors are counted by network, changing the address inside it no longer avoids the limits.
+* Security: the comment form could borrow the exemption of a payment address when the whole site is closed abroad.
+* Fix: order attempts and wrong passwords are counted from the first one. Shoppers sharing one mobile address are no longer refused because the count never ended.
+* Fix: visitors behind a proxy that hides their address no longer share one limit. The settings screen warns about it.
 
 = 1.1.2 =
 * Fix: the file check no longer shows an old result after file protection is turned on or off.

@@ -438,6 +438,9 @@ class Magaza_Bekcisi_Settings {
 			<?php if ( defined( 'MAGAZA_BEKCISI_ALLOW_FOREIGN' ) && MAGAZA_BEKCISI_ALLOW_FOREIGN ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Ülke kuralları şu an kapalı, çünkü wp-config.php dosyasında MAGAZA_BEKCISI_ALLOW_FOREIGN satırı var.', 'magaza-bekcisi' ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( Magaza_Bekcisi_Visitor::is_internal() ) : ?>
+				<div class="notice notice-warning"><p><?php esc_html_e( 'Sunucunuz ziyaretçilerin gerçek IP adresini göremiyor, bu yüzden ülke kuralları ve sınırlar çalışmaz. Barındırma firmanızdan gerçek ziyaretçi adresini iletmesini isteyin. Site kendi bilgisayarınızda çalışıyorsa bu uyarı normaldir.', 'magaza-bekcisi' ); ?></p></div>
+			<?php endif; ?>
 			<p>
 				<?php
 				/* translators: 1: IP address, 2: country. */
