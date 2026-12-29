@@ -34,10 +34,11 @@ class Magaza_Bekcisi_Requests {
 		}
 
 		$limit = (int) Magaza_Bekcisi_Settings::get( Magaza_Bekcisi_Visitor::is_foreign() ? 'rate_foreign' : 'rate_turkey' );
-		if ( $limit < 1 || ! self::is_costly() ) {
+		$id    = Magaza_Bekcisi_Visitor::counter_id();
+		if ( $limit < 1 || '' === $id || ! self::is_costly() ) {
 			return;
 		}
-		$key  = 'mbekci_rate_' . md5( Magaza_Bekcisi_Visitor::ip() . '|' . floor( time() / 60 ) );
+		$key  = 'mbekci_rate_' . md5( $id . '|' . floor( time() / 60 ) );
 		$hits = (int) get_transient( $key ) + 1;
 		set_transient( $key, $hits, 90 );
 		if ( $hits > $limit && ! self::is_search_engine() ) {
@@ -80,8 +81,10 @@ class Magaza_Bekcisi_Requests {
 		if ( isset( $_POST['rest_route'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			return false;
 		}
+		// Only index.php answers these addresses. Other files, such as the comment form, ignore them.
+		$is_front = 'index.php' === ( $GLOBALS['pagenow'] ?? 'index.php' );
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
-		if ( ! empty( $_GET['wc-api'] ) ) {
+		if ( $is_front && ! empty( $_GET['wc-api'] ) ) {
 			return true;
 		}
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
@@ -90,12 +93,16 @@ class Magaza_Bekcisi_Requests {
 		if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
 			$path = substr( $path, strlen( $home ) );
 		}
-		if ( ! empty( $_GET['rest_route'] ) && is_string( $_GET['rest_route'] ) ) {
+		if ( $is_front && ! empty( $_GET['rest_route'] ) && is_string( $_GET['rest_route'] ) ) {
 			$path = '/wp-json/' . ltrim( sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ), '/' );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		if ( preg_match( '#^/(wc-api/|wp-json/(wc/v\d+|paytr|iyzico|geliver)/)#', $path ) ) {
+		// "/wc-api/../file.php" starts like a payment address and opens another file.
+		if ( preg_match( '#(^|/)\.\.(/|$)#', rawurldecode( $path ) ) ) {
+			return false;
+		}
+		if ( $is_front && preg_match( '#^/(wc-api/|wp-json/(wc/v\d+|paytr|iyzico|geliver)/)#', $path ) ) {
 			return true;
 		}
 		foreach ( Magaza_Bekcisi_Settings::lines( 'exempt_paths' ) as $prefix ) {

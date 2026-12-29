@@ -23,7 +23,7 @@ class Magaza_Bekcisi_Login {
 
 		add_filter( 'authenticate', array( __CLASS__, 'refuse_locked' ), 101, 3 );
 		add_action( 'wp_login_failed', array( __CLASS__, 'count_failure' ) );
-		add_action( 'wp_login', array( __CLASS__, 'forget_failures' ) );
+		add_action( 'wp_login', array( __CLASS__, 'forget_failures' ), 10, 2 );
 	}
 
 	/**
@@ -92,7 +92,7 @@ class Magaza_Bekcisi_Login {
 	 * @return int
 	 */
 	private static function lock_left() {
-		return max( 0, (int) get_transient( 'mbekci_lock_' . md5( Magaza_Bekcisi_Visitor::ip() ) ) - time() );
+		return max( 0, (int) get_transient( 'mbekci_lock_' . Magaza_Bekcisi_Visitor::counter_id() ) - time() );
 	}
 
 	/**
@@ -124,24 +124,36 @@ class Magaza_Bekcisi_Login {
 	 * @return bool
 	 */
 	private static function is_limited() {
-		return (int) Magaza_Bekcisi_Settings::get( 'login_tries' ) > 0 && '' !== Magaza_Bekcisi_Visitor::ip() && ! Magaza_Bekcisi_Visitor::is_allowed_ip();
+		return (int) Magaza_Bekcisi_Settings::get( 'login_tries' ) > 0 && '' !== Magaza_Bekcisi_Visitor::counter_id() && ! Magaza_Bekcisi_Visitor::is_allowed_ip();
 	}
 
 	/**
 	 * Count a wrong password and lock the address at the limit. Abroad: half the tries, twice the time.
+	 *
+	 * @param string $username User name or e-mail address that was tried.
 	 */
-	public static function count_failure() {
+	public static function count_failure( $username ) {
 		// Trying again while locked must not make the lock longer.
 		if ( ! self::is_limited() || self::lock_left() > 0 ) {
 			return;
 		}
-		$id      = md5( Magaza_Bekcisi_Visitor::ip() );
+		$id      = Magaza_Bekcisi_Visitor::counter_id();
 		$foreign = Magaza_Bekcisi_Visitor::is_foreign();
 		$tries   = (int) Magaza_Bekcisi_Settings::get( 'login_tries' );
 		$tries   = $foreign ? max( 1, intdiv( $tries, 2 ) ) : $tries;
-		$fails   = (int) get_transient( 'mbekci_fail_' . $id ) + 1;
-		if ( $fails < $tries ) {
-			set_transient( 'mbekci_fail_' . $id, $fails, self::WINDOW );
+
+		// The time runs from the first wrong password. Counted by name, so that one account cannot clear another's.
+		$fails = (array) get_transient( 'mbekci_fail_' . $id );
+		if ( ( $fails['end'] ?? 0 ) <= time() ) {
+			$fails = array(
+				'end'   => time() + self::WINDOW,
+				'names' => array(),
+			);
+		}
+		$name                    = self::name_id( $username );
+		$fails['names'][ $name ] = ( $fails['names'][ $name ] ?? 0 ) + 1;
+		if ( array_sum( $fails['names'] ) < $tries ) {
+			set_transient( 'mbekci_fail_' . $id, $fails, $fails['end'] - time() );
 			return;
 		}
 
@@ -154,9 +166,32 @@ class Magaza_Bekcisi_Login {
 	}
 
 	/**
-	 * A successful sign-in clears the count.
+	 * A successful sign-in clears the wrong passwords of that account only. Otherwise anybody with a
+	 * customer account could keep guessing the owner's password.
+	 *
+	 * @param string  $login Login name.
+	 * @param WP_User $user  User.
 	 */
-	public static function forget_failures() {
-		delete_transient( 'mbekci_fail_' . md5( Magaza_Bekcisi_Visitor::ip() ) );
+	public static function forget_failures( $login, $user = null ) {
+		$key   = 'mbekci_fail_' . Magaza_Bekcisi_Visitor::counter_id();
+		$fails = (array) get_transient( $key );
+		if ( empty( $fails['names'] ) || $fails['end'] <= time() ) {
+			return;
+		}
+		unset( $fails['names'][ self::name_id( $login ) ] );
+		if ( $user instanceof WP_User ) {
+			unset( $fails['names'][ self::name_id( $user->user_email ) ] );
+		}
+		set_transient( $key, $fails, $fails['end'] - time() );
+	}
+
+	/**
+	 * A user name as it is kept in the counter. WordPress ignores its case.
+	 *
+	 * @param string $name User name or e-mail address.
+	 * @return string
+	 */
+	private static function name_id( $name ) {
+		return md5( strtolower( (string) $name ) );
 	}
 }

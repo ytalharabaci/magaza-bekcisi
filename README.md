@@ -10,7 +10,7 @@ Yalnızca Türkiye'ye satış yapan WooCommerce mağazaları için açık kaynak
 - **Sınırlar:** hatalı şifre, sipariş denemesi ve dakikadaki istek sayısı.
 - **WordPress:** XML-RPC'yi ve uygulama şifrelerini kapatır, kullanıcı adlarını gizler.
 - **Dosyalar:** açıkta kalan yedekleri, ayar dosyalarını ve yüklemeler klasöründeki PHP dosyalarını bulur. İsterseniz `.htaccess` kurallarıyla kapatır, site bozulursa kuralları geri alır.
-- **Uyarılar:** yeni bir ağdan yönetici girişi olduğunda birine yönetici yetkisi verildiğinde, havale hesabı (IBAN) ya da ödeme ayarı değiştiğinde e-posta gönderir.
+- **Uyarılar:** yeni bir ağdan yönetici girişi olduğunda, birine yönetici yetkisi verildiğinde, havale hesabı (IBAN) ya da ödeme ayarı değiştiğinde e-posta gönderir.
 
 Ziyaretçinin ülkesini eklentiyle gelen Türkiye IP listesinden (IPv4 ve IPv6) bulur, IP adresini hiçbir dış servise göndermez. PayTR, iyzico, Geliver ve WooCommerce API bağlantıları engellenmez.
 
@@ -42,6 +42,7 @@ define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );
 - Türkiye'de VPN kullanan müşteri yurt dışında görünür. Türkiye'deki bir VPN sunucusunu kullanan yabancı ise engellenmez.
 - Sayfa önbelleği varsa "tüm site" kuralı önbellekteki sayfaları kapatamaz. Giriş ve sipariş kuralları bundan etkilenmez.
 - Ülkesi belirlenemeyen ziyaretçi engellenmez.
+- Sunucu ziyaretçilerin gerçek IP adresini göremiyorsa ülke kuralları ve sınırlar çalışmaz, ayar ekranı bunu bildirir.
 - nginx sunucularda dosya kurallarını eklenti yazamaz, ayar ekranı elle eklenecek kuralları gösterir.
 - Doğrudan veritabanından yapılan ayar değişikliği için uyarı gitmez.
 
@@ -49,6 +50,7 @@ define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );
 
 ```sh
 node bin/update-ip-list.mjs       # Türkiye IP listesini yeniler
+node --test "tests/*.test.mjs"     # testler, geçici bir WordPress ve WooCommerce açar (Node 22+)
 git archive --format=zip --prefix=magaza-bekcisi/ -o magaza-bekcisi.zip HEAD
 ```
 

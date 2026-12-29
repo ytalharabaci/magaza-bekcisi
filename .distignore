@@ -4,6 +4,8 @@
 .distignore
 bin
 configs
+tests
+.github
 .wordpress-org
 CLAUDE.md
 README.md

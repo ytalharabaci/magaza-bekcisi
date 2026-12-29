@@ -20,6 +20,7 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 | `data/turkey-ip-ranges.php` | Generated, do not edit |
 | `configs/` | Generic server examples for the owner. Not read by the plugin, not in the package |
 | `bin/guvenlik-kontrol.mjs` | Checks a live site from outside, read-only |
+| `tests/` | Tests against a throwaway WordPress (Playground). `mu-plugins/lab.php` lets them choose the visitor address and move time. Not in the package |
 
 ## Rules
 
@@ -34,6 +35,8 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 - Never request a PHP file found by the file check, that would run it.
 - Alert e-mails never contain setting values of payment methods, they may be secret keys.
 - Escape on output, sanitize on input, check nonce and capability for every action.
+- Count visitors only with `Magaza_Bekcisi_Visitor::counter_id()`: it groups IPv6 networks and is empty behind a proxy that hides visitors. A count runs from the first attempt, it is never extended.
+- WordPress ignores the case of REST routes, so match them with the `i` flag.
 - Nothing specific to one store (phone, e-mail, brand) belongs here.
 
 ## Commands
@@ -41,6 +44,7 @@ The owner writes Turkish: answer in plain Turkish. The plugin is in Turkish only
 ```sh
 node bin/update-ip-list.mjs       # refresh the IP list
 git archive --format=zip --prefix=magaza-bekcisi/ -o magaza-bekcisi.zip HEAD
+node --test "tests/*.test.mjs"     # all tests, each file starts its own site, needs Node 22
 npx @wp-playground/cli server --auto-mount --login   # local WordPress with the plugin
 ```
 
@@ -54,7 +58,7 @@ Version is written in three places: plugin header, `MAGAZA_BEKCISI_VERSION`, `St
 - [ ] Change the PayTR and iyzico settings and see whether the alert arrives. If not, add their option names to `magaza_bekcisi_watched_options`
 - [ ] Try file protection on the live host (LiteSpeed)
 - [ ] Turn on security headers and pay by card, then decide whether they join the recommended settings
-- [ ] Then turn the v1.0.0 prerelease into a normal release, or publish 1.1.0
+- [ ] Then turn the latest prerelease into a normal release
 
 ### Before submitting to WordPress.org
 - [x] `readme.txt` must be in English. No rule found against Turkish screen texts, reviewers may still ask for English
@@ -63,7 +67,7 @@ Version is written in three places: plugin header, `MAGAZA_BEKCISI_VERSION`, `St
 - [x] Confirm the WordPress.org user name in `Contributors` in `readme.txt`
 - [ ] Turn on two-factor sign-in for the WordPress.org account
 - [x] Icon, banner and screenshots are in `.wordpress-org/`. Icon and banner are drawn by `.wordpress-org/source/build.mjs` (all go to the SVN `assets` folder, not in the plugin)
-- [ ] Add automated tests for IP ranges, order rules and locks, and run them with GitHub Actions
+- [x] Automated tests for order rules, locks and the whole-site rule, run by GitHub Actions
 
 ### Later
 - [ ] Refresh the IP list with a scheduled GitHub Action every three months

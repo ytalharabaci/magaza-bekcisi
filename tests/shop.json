@@ -1,0 +1,9 @@
+{
+	"preferredVersions": { "php": "8.3", "wp": "latest" },
+	"features": { "networking": true },
+	"steps": [
+		{ "step": "installPlugin", "pluginData": { "resource": "wordpress.org/plugins", "slug": "woocommerce" }, "options": { "activate": true } },
+		{ "step": "activatePlugin", "pluginPath": "magaza-bekcisi/magaza-bekcisi.php" },
+		{ "step": "runPHP", "code": "<?php require '/wordpress/wp-load.php'; mbekci_lab_setup();" }
+	]
+}

@@ -85,6 +85,31 @@ class Magaza_Bekcisi_Visitor {
 	}
 
 	/**
+	 * Whether the server sees only an internal address: a proxy in front hides the visitors, so all of
+	 * them look like one.
+	 *
+	 * @return bool
+	 */
+	public static function is_internal() {
+		$ip = self::ip();
+		return '' !== $ip && ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+	}
+
+	/**
+	 * Name for this visitor's counters. An IPv6 connection has a whole /64 network to pick addresses
+	 * from, so the network is counted.
+	 *
+	 * @return string '' when the visitor cannot be told apart from others and must not be counted.
+	 */
+	public static function counter_id() {
+		$ip = self::ip();
+		if ( '' === $ip || self::is_internal() ) {
+			return '';
+		}
+		return md5( false === strpos( $ip, ':' ) ? $ip : substr( inet_pton( $ip ), 0, 8 ) );
+	}
+
+	/**
 	 * Visitor's country.
 	 *
 	 * @return string "TR", another two-letter code, "ZZ" for "somewhere else", '' for unknown.
