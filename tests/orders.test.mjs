@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { attemptOrder, later, order, start, stop } from './site.mjs';
+import { attemptOrder, checkoutPage, later, order, start, stop } from './site.mjs';
 
 before(() => start('shop', 9417), { timeout: 250000 });
 after(() => stop());
@@ -8,6 +8,14 @@ after(() => stop());
 test('a visitor in Turkey can order', async () => {
   assert.match(String(await order({ ip: '78.160.1.1', settings: { foreign_orders: 1 } })), /^\d+$/);
 });
+
+for (const [ip, expected] of [['8.8.8.8', 1], ['78.160.1.2', 0]]) {
+  test(`the checkout block tells ${ip} ${expected ? 'before the form is filled in' : 'nothing'}`, async () => {
+    const page = await checkoutPage({ ip, settings: { foreign_orders: 1, order_message: 'Yurt dışına satış yok' } });
+    assert.match(page, /wp-block-woocommerce-checkout/);
+    assert.equal(page.split('Yurt dışına satış yok').length - 1, expected);
+  });
+}
 
 // WordPress ignores the case of a REST address.
 for (const route of ['checkout', 'CHECKOUT', 'Checkout']) {

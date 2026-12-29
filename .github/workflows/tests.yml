@@ -21,6 +21,18 @@ jobs:
           coverage: none
       - run: git ls-files '*.php' | xargs -n1 php -l
 
+  plugin-check:
+    name: Plugin Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Check what is shipped, not the whole repository.
+      - run: mkdir -p build/magaza-bekcisi && git archive HEAD | tar -x -C build/magaza-bekcisi
+      - uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: ./build/magaza-bekcisi
+
   rules:
     name: ${{ matrix.file }}
     runs-on: ubuntu-latest
@@ -28,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        file: [orders, sign-in, site-rules]
+        file: [alerts, files, orders, sign-in, site-rules]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

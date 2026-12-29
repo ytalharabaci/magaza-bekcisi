@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { comment, request, signIn, start, stop } from './site.mjs';
+import { comment, php, request, signIn, start, stop } from './site.mjs';
 
 before(() => start('plain', 9419), { timeout: 250000 });
 after(() => stop());
@@ -15,7 +15,7 @@ for (const path of ['/wp-comments-post.php', '/wp-comments-post.php?wc-api=x', '
 
 for (const address of ['/wc-api/../wp-comments-post.php', '/wc-api/%2e%2e/wp-comments-post.php', '/acik/../wp-comments-post.php']) {
   test(`${address} is closed abroad`, async () => {
-    assert.equal((await comment('/wp-comments-post.php', { ...abroad, headers: { 'X-Lab-URI': address } })).status, 403);
+    assert.equal((await comment(address, abroad)).status, 403);
   });
 }
 
@@ -45,3 +45,20 @@ for (const [ip, expected] of [['10.0.0.8', true], ['78.160.4.8', false]]) {
     assert.equal(text.includes('gerçek IP adresini göremiyor'), expected);
   });
 }
+
+for (const feed of ['/feed/', '/feed/atom/']) {
+  test(`${feed} does not show who wrote a post`, async () => {
+    assert.match((await request(feed, { settings: { hide_users: 0 } })).text, /admin/);
+    const { text } = await request(feed, { settings: { hide_users: 1 } });
+    assert.match(text, /hello-world/);
+    assert.doesNotMatch(text, /admin/);
+  });
+}
+
+test('a manager who answers a comment does not show the login name', async () => {
+  await php("return wp_insert_comment( array( 'comment_post_ID' => 1, 'comment_content' => 'cevap', 'comment_author' => 'Mağaza', 'user_id' => 1, 'comment_approved' => 1 ) );");
+  assert.match((await request('/hello-world/', { settings: { hide_users: 0 } })).text, /comment-author-admin/);
+  const { text } = await request('/hello-world/', { settings: { hide_users: 1 } });
+  assert.match(text, /cevap/);
+  assert.doesNotMatch(text, /comment-author-admin/);
+});

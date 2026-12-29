@@ -1,37 +1,68 @@
 <?php
 /**
- * Test site only, never shipped: lets a test choose its visitor address and settings, and move time forward.
+ * Test site only, never shipped: lets a test choose its visitor address and settings, move time forward and
+ * run code. Does nothing unless the test server defines MBEKCI_LAB.
  *
  * @package MagazaBekcisi
  */
 
+if ( ! defined( 'MBEKCI_LAB' ) || ! MBEKCI_LAB ) {
+	return;
+}
+if ( ! empty( $_SERVER['HTTP_X_LAB_UNLOCK'] ) ) {
+	define( 'MAGAZA_BEKCISI_UNLOCK', true );
+}
 if ( ! empty( $_SERVER['HTTP_X_LAB_IP'] ) ) {
 	$_SERVER['REMOTE_ADDR'] = $_SERVER['HTTP_X_LAB_IP'];
 }
-// Playground tidies "/../" away before PHP sees it, Apache reports the address as it was sent.
-if ( ! empty( $_SERVER['HTTP_X_LAB_URI'] ) ) {
-	$_SERVER['REQUEST_URI'] = $_SERVER['HTTP_X_LAB_URI'];
+// Keep e-mails instead of sending them.
+add_filter(
+	'pre_wp_mail',
+	static function ( $sent, $mail ) {
+		$mails   = get_option( 'lab_mails', array() );
+		$mails[] = $mail['subject'] . "\n" . $mail['message'];
+		update_option( 'lab_mails', $mails );
+		return true;
+	},
+	10,
+	2
+);
+
+// A server that cannot reach itself.
+if ( ! empty( $_SERVER['HTTP_X_LAB_OFFLINE'] ) ) {
+	add_filter(
+		'pre_http_request',
+		static function () {
+			return new WP_Error( 'lab', 'no answer' );
+		}
+	);
 }
-add_filter( 'pre_wp_mail', '__return_true' );
 
 // Settings for one request, so a test does not change the next one.
 add_filter(
 	'option_magaza_bekcisi',
 	static function ( $settings ) {
-		$own = json_decode( wp_unslash( $_SERVER['HTTP_X_LAB_SETTINGS'] ?? '' ), true );
+		$own = json_decode( rawurldecode( $_SERVER['HTTP_X_LAB_SETTINGS'] ?? '' ), true );
 		return array_merge( (array) $settings, (array) $own );
 	}
 );
 
 /**
+ * The rules of WordPress, written by hand: the plugin has to work next to them.
+ */
+function mbekci_lab_htaccess() {
+	file_put_contents( ABSPATH . '.htaccess', "# BEGIN WordPress\nRewriteEngine On\nRewriteBase /\nRewriteRule ^index\\.php$ - [L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule . /index.php [L]\n# END WordPress\n" );
+}
+
+/**
  * Prepare the store. The last option tells the tests that everything is ready.
  */
 function mbekci_lab_setup() {
-	update_option( 'permalink_structure', '/%postname%/' );
+	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
 	flush_rewrite_rules();
+	mbekci_lab_htaccess();
 	update_option( 'magaza_bekcisi', Magaza_Bekcisi_Settings::DEFAULTS );
 	wp_create_user( 'musteri', 'musteri-sifre', 'musteri@example.com' );
-	wp_set_password( 'yonetici-sifre', 1 );
 
 	if ( class_exists( 'WooCommerce' ) ) {
 		update_option( 'woocommerce_coming_soon', 'no' );
@@ -74,10 +105,23 @@ add_action(
 	}
 );
 
+// Code sent by a test, its return value is the answer.
+add_action(
+	'wp_loaded',
+	static function () {
+		if ( isset( $_GET['lab'] ) && 'php' === $_GET['lab'] ) {
+			require_once ABSPATH . 'wp-admin/includes/admin.php';
+			require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+			echo wp_json_encode( array( 'result' => eval( file_get_contents( 'php://input' ) ) ) );
+			exit;
+		}
+	}
+);
+
 add_action(
 	'init',
 	static function () {
-		if ( ! isset( $_GET['lab'] ) ) {
+		if ( ! isset( $_GET['lab'] ) || 'php' === $_GET['lab'] ) {
 			return;
 		}
 		$moved = 0;

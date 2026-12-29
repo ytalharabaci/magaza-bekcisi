@@ -9,5 +9,6 @@ tests
 .wordpress-org
 CLAUDE.md
 README.md
+SECURITY.md
 node_modules
 *.zip

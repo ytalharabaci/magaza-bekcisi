@@ -19,6 +19,7 @@ class Magaza_Bekcisi_Orders {
 	 */
 	public static function init() {
 		add_action( 'woocommerce_before_checkout_form', array( __CLASS__, 'show_notice' ), 5 );
+		add_filter( 'render_block_woocommerce/checkout', array( __CLASS__, 'show_block_notice' ) );
 		add_action( 'woocommerce_before_checkout_process', array( __CLASS__, 'check_classic' ), 1 );
 		add_action( 'woocommerce_before_pay_action', array( __CLASS__, 'check_pay_page' ), 1 );
 		add_filter( 'rest_request_before_callbacks', array( __CLASS__, 'check_store_api' ), 10, 3 );
@@ -67,6 +68,16 @@ class Magaza_Bekcisi_Orders {
 		if ( self::is_closed() ) {
 			wc_print_notice( esc_html( Magaza_Bekcisi_Settings::order_message() ), 'error' );
 		}
+	}
+
+	/**
+	 * The same for the checkout block, which does not run the hooks of the classic form.
+	 *
+	 * @param string $html Block.
+	 * @return string
+	 */
+	public static function show_block_notice( $html ) {
+		return self::is_closed() ? wc_print_notice( esc_html( Magaza_Bekcisi_Settings::order_message() ), 'error', array(), true ) . $html : $html;
 	}
 
 	/**

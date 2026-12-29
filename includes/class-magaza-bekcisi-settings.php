@@ -265,7 +265,7 @@ class Magaza_Bekcisi_Settings {
 	 *
 	 * @return array
 	 */
-	private static function fields() {
+	public static function fields() {
 		return array(
 			array(
 				'title'  => __( 'Yurt dışından gelenler', 'magaza-bekcisi' ),
@@ -403,7 +403,7 @@ class Magaza_Bekcisi_Settings {
 						'type'  => 'checkbox',
 						'label' => __( 'E-posta', 'magaza-bekcisi' ),
 						'text'  => __( 'Önemli değişiklikleri haber ver', 'magaza-bekcisi' ),
-						'help'  => __( 'Yeni bir ağdan yönetici girişi, yeni yönetici, havale hesabı (IBAN), ödeme yöntemi, site adresi ve üyelik ayarı değişiklikleri. Uyarı ayarları değişirse eski adrese de haber verilir.', 'magaza-bekcisi' ),
+						'help'  => __( 'Yeni bir ağdan yönetici girişi, yeni yönetici, yeni eklenti ya da tema, havale hesabı (IBAN), ödeme yöntemi, site adresi ve üyelik ayarı değişiklikleri, bu ekranda kapatılan korumalar. Uyarı ayarları değişirse eski adrese de haber verilir.', 'magaza-bekcisi' ),
 					),
 					'alert_email' => array(
 						'type'  => 'email',
@@ -437,6 +437,9 @@ class Magaza_Bekcisi_Settings {
 			<h1>Mağaza Bekçisi</h1>
 			<?php if ( defined( 'MAGAZA_BEKCISI_ALLOW_FOREIGN' ) && MAGAZA_BEKCISI_ALLOW_FOREIGN ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Ülke kuralları şu an kapalı, çünkü wp-config.php dosyasında MAGAZA_BEKCISI_ALLOW_FOREIGN satırı var.', 'magaza-bekcisi' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( defined( 'MAGAZA_BEKCISI_UNLOCK' ) && MAGAZA_BEKCISI_UNLOCK ) : ?>
+				<div class="notice notice-warning"><p><?php esc_html_e( 'Hatalı şifre sınırı şu an kapalı, çünkü wp-config.php dosyasında MAGAZA_BEKCISI_UNLOCK satırı var.', 'magaza-bekcisi' ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( Magaza_Bekcisi_Visitor::is_internal() ) : ?>
 				<div class="notice notice-warning"><p><?php esc_html_e( 'Sunucunuz ziyaretçilerin gerçek IP adresini göremiyor, bu yüzden ülke kuralları ve sınırlar çalışmaz. Barındırma firmanızdan gerçek ziyaretçi adresini iletmesini isteyin. Site kendi bilgisayarınızda çalışıyorsa bu uyarı normaldir.', 'magaza-bekcisi' ); ?></p></div>
@@ -481,8 +484,10 @@ class Magaza_Bekcisi_Settings {
 			<?php Magaza_Bekcisi_Files::render(); ?>
 
 			<h2><?php esc_html_e( 'Panele giremiyor musunuz?', 'magaza-bekcisi' ); ?></h2>
-			<p><?php esc_html_e( 'Ülke kurallarını kapatmak için wp-config.php dosyasına şu satırı ekleyin, işiniz bitince silin:', 'magaza-bekcisi' ); ?></p>
+			<p><?php esc_html_e( 'wp-config.php dosyasına size uyan satırı ekleyin, işiniz bitince silin. Yurt dışındaysanız:', 'magaza-bekcisi' ); ?></p>
 			<p><code>define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );</code></p>
+			<p><?php esc_html_e( 'Hatalı şifre yüzünden kilitlendiyseniz:', 'magaza-bekcisi' ); ?></p>
+			<p><code>define( 'MAGAZA_BEKCISI_UNLOCK', true );</code></p>
 		</div>
 		<?php
 	}

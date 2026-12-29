@@ -1,12 +1,16 @@
-// Starts a throwaway WordPress with WooCommerce and this plugin, and talks to it.
-import { spawn, spawnSync } from 'node:child_process';
+// Starts a throwaway WordPress in Docker (Apache and MariaDB) with this plugin, and talks to it.
+import { spawnSync } from 'node:child_process';
 import http from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CLI = '@wp-playground/cli@3.1.73';
+const WORDPRESS = process.env.WORDPRESS_IMAGE || 'wordpress:7.2-php8.3-apache';
+const DATABASE = 'mariadb:11';
+const WP_CLI = 'wordpress:cli';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const WINDOWS = process.platform === 'win32';
-let server;
+// Another folder, to test a released version.
+const PLUGIN = process.env.PLUGIN_DIR || ROOT;
+let name;
 let port;
 let product;
 
@@ -14,7 +18,7 @@ export const request = (path, { ip = '78.160.0.1', settings = {}, headers = {}, 
   new Promise((done, fail) => {
     const req = http.request({
       host: '127.0.0.1', port, path, method: method || (body === undefined ? 'GET' : 'POST'), timeout: 120000,
-      headers: { 'X-Lab-IP': ip, 'X-Lab-Settings': JSON.stringify(settings), ...(body === undefined ? {} : { 'Content-Length': Buffer.byteLength(body) }), ...headers },
+      headers: { 'X-Lab-IP': ip, 'X-Lab-Settings': encodeURIComponent(JSON.stringify(settings)), ...(body === undefined ? {} : { 'Content-Length': Buffer.byteLength(body) }), ...headers },
     }, (res) => {
       const parts = [];
       res.on('data', (part) => parts.push(part));
@@ -25,35 +29,70 @@ export const request = (path, { ip = '78.160.0.1', settings = {}, headers = {}, 
     req.end(body);
   });
 
+const docker = (...args) => {
+  const { status, stdout, stderr } = spawnSync('docker', args, { encoding: 'utf8' });
+  if (status !== 0) throw new Error(`docker ${args.slice(0, 2).join(' ')}: ${stderr || stdout || 'is Docker running?'}`);
+  return stdout.trim();
+};
+
+/** Remove only what this test file created. */
+export const stop = () => {
+  spawnSync('docker', ['rm', '--force', '--volumes', name, `${name}-db`]);
+  spawnSync('docker', ['network', 'rm', name]);
+};
+
 /**
  * @param {'plain'|'shop'} kind Shop has WooCommerce and is slower.
  * @param {number} at Port, one for each test file: node runs the files side by side.
  */
 export const start = async (kind, at) => {
   port = at + Number(process.env.PORT_OFFSET || 0);
-  let log = '';
-  // One worker: SQLite loses writes that arrive together.
-  server = spawn(`npx --yes ${CLI} server --port=${port} --workers=1 --define-bool DISABLE_WP_CRON true --blueprint=tests/${kind}.json --mount=.:/wordpress/wp-content/plugins/magaza-bekcisi --mount=./tests/mu-plugins:/wordpress/wp-content/mu-plugins`,
-    { cwd: ROOT, shell: true, detached: !WINDOWS });
-  for (const stream of [server.stdout, server.stderr]) stream.on('data', (part) => { log += part; });
-  const end = Date.now() + 240000;
-  while (Date.now() < end && server.exitCode === null) {
-    const { text } = await request('/?lab=ready').catch(() => ({}));
-    if (text?.startsWith('{"ready":true')) {
-      product = JSON.parse(text).product;
-      return;
-    }
-    await new Promise((next) => { setTimeout(next, 1000); });
-  }
+  name = `mbekci-test-${port}`;
   stop();
-  throw new Error(`The test site did not start:\n${log.slice(-3000)}`);
+  docker('network', 'create', name);
+  docker('run', '--detach', '--name', `${name}-db`, '--network', name, '--tmpfs', '/var/lib/mysql',
+    '-e', 'MARIADB_DATABASE=wp', '-e', 'MARIADB_USER=wp', '-e', 'MARIADB_PASSWORD=wp', '-e', 'MARIADB_RANDOM_ROOT_PASSWORD=1', DATABASE);
+  const env = Object.entries({
+    WORDPRESS_DB_HOST: `${name}-db`, WORDPRESS_DB_USER: 'wp', WORDPRESS_DB_PASSWORD: 'wp', WORDPRESS_DB_NAME: 'wp',
+    WORDPRESS_CONFIG_EXTRA: "define( 'MBEKCI_LAB', true ); define( 'DISABLE_WP_CRON', true );",
+  }).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
+  // Apache listens on the outside port too, so the site can reach itself under its own address.
+  docker('run', '--detach', '--name', name, '--network', name, '--publish', `127.0.0.1:${port}:${port}`, ...env,
+    '--mount', `type=bind,source=${PLUGIN},target=/var/www/html/wp-content/plugins/magaza-bekcisi,readonly`,
+    '--mount', `type=bind,source=${join(ROOT, 'tests', 'mu-plugins')},target=/var/www/html/wp-content/mu-plugins,readonly`,
+    '--entrypoint', 'sh', WORDPRESS, '-c', `echo 'Listen ${port}' >> /etc/apache2/ports.conf && sed -i 's/:80>/:80 *:${port}>/' /etc/apache2/sites-enabled/000-default.conf && exec docker-entrypoint.sh apache2-foreground`);
+  try {
+    docker('run', '--rm', '--network', name, '--volumes-from', name, '--user', '33:33', '-e', 'HOME=/tmp', ...env, WP_CLI, 'sh', '-ec', `
+      wp() { php -d memory_limit=512M /usr/local/bin/wp "$@"; }
+      i=0; until [ -f wp-config.php ] && wp db query 'SELECT 1' --skip-ssl >/dev/null 2>&1; do i=$((i+1)); [ $i -lt 90 ] || { wp db query 'SELECT 1' --skip-ssl; exit 1; }; sleep 1; done
+      wp core install --url=http://127.0.0.1:${port} --title=Deneme --admin_user=admin --admin_password=yonetici-sifre --admin_email=admin@example.com --skip-email
+      ${kind === 'shop' ? 'wp plugin install woocommerce --activate; wp plugin list' : '' /* WooCommerce ends the first command after its installation. */}
+      wp plugin activate magaza-bekcisi
+      wp plugin is-active magaza-bekcisi
+      wp eval 'mbekci_lab_setup();'`);
+    product = JSON.parse((await request('/?lab=ready')).text).product;
+  } catch (error) {
+    const log = spawnSync('docker', ['logs', '--tail', '30', name], { encoding: 'utf8' });
+    stop();
+    throw new Error(`The test site did not start: ${error.message}\n${log.stdout}${log.stderr}`);
+  }
 };
 
-export const stop = () => {
-  if (server.exitCode !== null) return;
-  if (WINDOWS) spawnSync('taskkill', ['/pid', String(server.pid), '/T', '/F']);
-  else process.kill(-server.pid);
+/** Run PHP inside the site. @returns {Promise<any>} what the code returns */
+export const php = async (code, options = {}) => {
+  const { status, text } = await request('/?lab=php', { ...options, headers: { 'Content-Type': 'text/plain', ...options.headers }, body: code });
+  try {
+    return JSON.parse(text).result;
+  } catch {
+    throw new Error(`Unexpected answer ${status}: ${text.slice(0, 1000)}`);
+  }
 };
+
+/** Change saved settings. */
+export const save = (settings, options) => php(`update_option( 'magaza_bekcisi', array_merge( Magaza_Bekcisi_Settings::all(), json_decode( '${JSON.stringify(settings)}', true ) ) ); return Magaza_Bekcisi_Settings::all();`, options);
+
+/** E-mails since the last call, as one text. */
+export const mails = async () => (await php("$mails = get_option( 'lab_mails', array() ); delete_option( 'lab_mails' ); return $mails;")).join('\n=====\n');
 
 /** Let time pass for one visitor. */
 export const later = async (minutes, { ip }) => {
@@ -66,7 +105,7 @@ const FORM = { 'Content-Type': 'application/x-www-form-urlencoded' };
 
 /** @returns {Promise<'in'|'wrong'|'locked'|'closed'>} and the cookies as a second value */
 export const signIn = async (log, pwd, options = {}) => {
-  const res = await request('/wp-login.php', { ...options, headers: { ...FORM, Cookie: 'wordpress_test_cookie=WP%20Cookie%20check' }, body: form({ log, pwd, testcookie: 1 }) });
+  const res = await request('/wp-login.php', { ...options, headers: { ...options.headers, ...FORM, Cookie: 'wordpress_test_cookie=WP%20Cookie%20check' }, body: form({ log, pwd, testcookie: 1 }) });
   const cookie = (res.headers['set-cookie'] || []).map((line) => line.split(';')[0]).join('; ');
   if (res.status === 302) return ['in', cookie];
   if (res.status === 403) return ['closed'];
@@ -89,6 +128,13 @@ export const attemptOrder = async (options, route = 'checkout') => {
   // WooCommerce itself stops the attempt after our check.
   if (text.includes('"woocommerce_rest_missing_nonce"')) return 'passed';
   throw new Error(`Unexpected order answer ${status}: ${text.slice(0, 500)}`);
+};
+
+/** The checkout page of a visitor with a product in the cart. */
+export const checkoutPage = async (options) => {
+  const added = await request(`/?add-to-cart=${product}`, options);
+  const Cookie = (added.headers['set-cookie'] || []).map((line) => line.split(';')[0]).join('; ');
+  return (await request('/checkout/', { ...options, headers: { Cookie } })).text;
 };
 
 /** A complete order. @returns {Promise<number|string>} order number or error code */

@@ -1,6 +1,7 @@
 <?php
 /**
- * E-mails the store owner about manager sign-ins from a new network, new managers and changed payment settings.
+ * E-mails the store owner about manager sign-ins from a new network, new managers, new plugins and changed
+ * payment or protection settings.
  *
  * @package MagazaBekcisi
  */
@@ -33,6 +34,13 @@ class Magaza_Bekcisi_Alerts {
 	private static $fields = array();
 
 	/**
+	 * Our own settings when the request started.
+	 *
+	 * @var array
+	 */
+	private static $rules = array();
+
+	/**
 	 * Register hooks.
 	 */
 	public static function init() {
@@ -42,12 +50,15 @@ class Magaza_Bekcisi_Alerts {
 		if ( ! Magaza_Bekcisi_Settings::get( 'alerts' ) ) {
 			return;
 		}
+		self::$rules = Magaza_Bekcisi_Settings::all();
 		add_action( 'updated_option', array( __CLASS__, 'on_option' ), 10, 3 );
 		add_action( 'added_option', array( __CLASS__, 'on_new_option' ), 10, 2 );
 		add_action( 'shutdown', array( __CLASS__, 'send_changes' ), 5 );
 		add_action( 'wp_login', array( __CLASS__, 'on_login' ), 20, 2 );
 		add_action( 'add_user_role', array( __CLASS__, 'on_role' ), 10, 2 );
 		add_action( 'set_user_role', array( __CLASS__, 'on_role' ), 10, 2 );
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'on_install' ), 10, 2 );
+		register_deactivation_hook( MAGAZA_BEKCISI_FILE, array( __CLASS__, 'on_deactivation' ) );
 	}
 
 	/**
@@ -104,6 +115,57 @@ class Magaza_Bekcisi_Alerts {
 				wp_date( 'd.m.Y H:i' )
 			)
 		);
+	}
+
+	/**
+	 * A plugin or theme was installed. Its files can run even when nobody activates it. Updates are not reported.
+	 *
+	 * @param WP_Upgrader $upgrader Installer.
+	 * @param array       $extra    What was done.
+	 */
+	public static function on_install( $upgrader, $extra ) {
+		if ( 'install' !== ( $extra['action'] ?? '' ) ) {
+			return;
+		}
+		if ( 'plugin' === ( $extra['type'] ?? '' ) ) {
+			/* translators: %s: plugin name. */
+			self::$changes[] = sprintf( __( 'Yeni eklenti kuruldu: %s', 'magaza-bekcisi' ), wp_strip_all_tags( $upgrader->new_plugin_data['Name'] ?? '?' ) );
+		} elseif ( 'theme' === ( $extra['type'] ?? '' ) ) {
+			/* translators: %s: theme name. */
+			self::$changes[] = sprintf( __( 'Yeni tema kuruldu: %s', 'magaza-bekcisi' ), wp_strip_all_tags( $upgrader->new_theme_data['Name'] ?? '?' ) );
+		}
+	}
+
+	/**
+	 * Somebody switched this plugin off. Updates do not come here.
+	 */
+	public static function on_deactivation() {
+		self::$changes[] = __( 'Mağaza Bekçisi eklentisi kapatıldı', 'magaza-bekcisi' );
+	}
+
+	/**
+	 * Note our own rules that were switched off or got new exceptions. Only the end result counts: file
+	 * protection switches itself off again when the server refuses it.
+	 */
+	private static function compare_rules() {
+		$new = Magaza_Bekcisi_Settings::all();
+		if ( $new === self::$rules ) {
+			return;
+		}
+		foreach ( Magaza_Bekcisi_Settings::fields() as $section ) {
+			foreach ( $section['fields'] as $key => $field ) {
+				if ( in_array( $key, array( 'allowed_ips', 'exempt_paths' ), true ) ) {
+					if ( array_diff( explode( "\n", $new[ $key ] ), explode( "\n", self::$rules[ $key ] ) ) ) {
+						/* translators: %s: setting. */
+						self::$changes[] = sprintf( __( 'Yeni istisna eklendi: %s', 'magaza-bekcisi' ), $field['label'] );
+					}
+				} elseif ( 'alerts' !== $key && in_array( $field['type'], array( 'checkbox', 'number' ), true ) && self::$rules[ $key ] && ! $new[ $key ] ) {
+					/* translators: %s: setting. */
+					self::$changes[] = sprintf( __( 'Koruma kapatıldı: %s', 'magaza-bekcisi' ), $field['text'] ?? $field['label'] );
+				}
+			}
+		}
+		self::$rules = $new;
 	}
 
 	/**
@@ -236,6 +298,7 @@ class Magaza_Bekcisi_Alerts {
 				self::$changes[] = sprintf( __( 'Ödeme yöntemi “%1$s”: %2$s', 'magaza-bekcisi' ), wp_strip_all_tags( $gateway->get_method_title() ), implode( ', ', $names ) );
 			}
 		}
+		self::compare_rules();
 		if ( ! self::$changes ) {
 			return;
 		}

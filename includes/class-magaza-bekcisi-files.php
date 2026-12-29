@@ -23,6 +23,11 @@ class Magaza_Bekcisi_Files {
 	const HEADERS = 'magaza_bekcisi_headers';
 
 	/**
+	 * Option: plugin version that last looked at the rules.
+	 */
+	const VERSION = 'magaza_bekcisi_version';
+
+	/**
 	 * File names nobody should be able to download. Valid in PHP, Apache and nginx.
 	 */
 	const PRIVATE_NAMES = '\.ht[^/]*|\.env[^/]*|\.user\.ini|wp-config[^/]*|php\.ini|error_log|[^/]*\.(sql|sql\.gz|sql\.zip|bak|old|orig|save|swp|log|pem|key)';
@@ -40,6 +45,11 @@ class Magaza_Bekcisi_Files {
 	const HTML_NAMES   = '[^/]*\.s?html?';
 
 	/**
+	 * Archives, which may hold a backup. Reported by the check, never closed: a store may offer downloads.
+	 */
+	const ARCHIVE_NAMES = '[^/]*\.(zip|tar|tar\.gz|tgz|rar|7z)';
+
+	/**
 	 * Register hooks.
 	 */
 	public static function init() {
@@ -47,6 +57,7 @@ class Magaza_Bekcisi_Files {
 		add_action( 'add_option_' . Magaza_Bekcisi_Settings::OPTION, array( __CLASS__, 'on_add' ), 10, 2 );
 		add_action( 'update_option_' . Magaza_Bekcisi_Settings::OPTION, array( __CLASS__, 'on_update' ), 10, 2 );
 		add_action( 'activated_plugin', array( __CLASS__, 'on_activated' ) );
+		add_action( 'admin_init', array( __CLASS__, 'renew' ) );
 		add_action( 'admin_post_magaza_bekcisi_scan', array( __CLASS__, 'handle_scan' ) );
 		register_deactivation_hook( MAGAZA_BEKCISI_FILE, array( __CLASS__, 'remove' ) );
 	}
@@ -90,6 +101,44 @@ class Magaza_Bekcisi_Files {
 		if ( plugin_basename( MAGAZA_BEKCISI_FILE ) === $plugin && Magaza_Bekcisi_Settings::get( 'protect_files' ) ) {
 			self::apply();
 		}
+	}
+
+	/**
+	 * Write the rules of a new version after an update. When that fails the old rules stay, and the next
+	 * try is a day later.
+	 */
+	public static function renew() {
+		if ( MAGAZA_BEKCISI_VERSION === get_option( self::VERSION ) || wp_doing_ajax() || ! current_user_can( 'manage_options' ) || get_transient( 'mbekci_renew' ) ) {
+			return;
+		}
+		if ( Magaza_Bekcisi_Settings::get( 'protect_files' ) && ! self::rules_are_current() ) {
+			if ( '' !== self::write_checked() ) {
+				set_transient( 'mbekci_renew', 1, DAY_IN_SECONDS );
+				return;
+			}
+			delete_transient( self::SCAN );
+		}
+		update_option( self::VERSION, MAGAZA_BEKCISI_VERSION );
+	}
+
+	/**
+	 * Whether the files hold the rules of this version, in one of the forms write_checked() may choose.
+	 *
+	 * @return bool
+	 */
+	private static function rules_are_current() {
+		foreach ( array( array( true, true ), array( true, false ), array( false, true ), array( false, false ) ) as $form ) {
+			$same = true;
+			foreach ( self::rule_files( ...$form ) as $file => $rules ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
+				$content = is_readable( $file ) ? (string) file_get_contents( $file ) : '';
+				$same    = $same && false !== strpos( $content, self::BEGIN . "\n" . $rules . self::END );
+			}
+			if ( $same ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -377,7 +426,7 @@ class Magaza_Bekcisi_Files {
 	/**
 	 * Look for critical files. Nothing is changed and no PHP file is ever requested, that would run it.
 	 *
-	 * @return array{found: array<int, array{0: string, 1: string}>, complete: bool} Path and state: open, closed, unknown or php.
+	 * @return array{found: array<int, array{0: string, 1: string, 2?: int}>, complete: bool} Path and state: open, closed, unknown or php. A third value counts similar files in the same folder.
 	 */
 	public static function scan() {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -404,7 +453,7 @@ class Magaza_Bekcisi_Files {
 						continue;
 					}
 					$target = '.git' === $name ? '.git/HEAD' : '.svn/wc.db';
-				} elseif ( in_array( $name, array( 'wp-config.php', 'wp-config-sample.php' ), true ) || ! preg_match( '#^(' . self::PRIVATE_NAMES . '|.*\.(zip|tar|tar\.gz|tgz|rar|7z))$#i', $name ) ) {
+				} elseif ( in_array( $name, array( 'wp-config.php', 'wp-config-sample.php' ), true ) || ! preg_match( '#^(' . self::PRIVATE_NAMES . '|' . self::ARCHIVE_NAMES . ')$#i', $name ) ) {
 					continue;
 				} else {
 					$target = rawurlencode( $name );
@@ -431,10 +480,69 @@ class Magaza_Bekcisi_Files {
 		foreach ( $scripts as $path ) {
 			$found[] = array( $path, 'php' );
 		}
+
+		// Refused files are not listed here: shops keep logs and digital products in closed folders.
+		foreach ( self::backup_folders() as $folder => $url ) {
+			list( $groups, $all ) = self::find_backups( $folder );
+			$complete             = $complete && $all;
+			foreach ( $groups as list( $path, $more ) ) {
+				$parts = array_map( 'rawurlencode', explode( '/', ltrim( str_replace( '\\', '/', substr( $path, strlen( $folder ) ) ), '/' ) ) );
+				$state = ++$asked > 20 ? 'unknown' : self::state( trailingslashit( $url ) . implode( '/', $parts ) );
+				if ( 'closed' !== $state ) {
+					$found[] = array( $path, $state, $more );
+				}
+			}
+		}
 		return array(
 			'found'    => $found,
 			'complete' => $complete && $asked <= 20,
 		);
+	}
+
+	/**
+	 * Folders where backups end up: the uploads and the folders of backup plugins.
+	 *
+	 * @return array<string, string> Address by path.
+	 */
+	private static function backup_folders() {
+		$uploads = wp_upload_dir( null, false );
+		$folders = array( $uploads['basedir'] => $uploads['baseurl'] );
+		foreach ( (array) glob( WP_CONTENT_DIR . '/*', GLOB_ONLYDIR ) as $folder ) {
+			if ( preg_match( '/backup|updraft|yedek/i', basename( $folder ) ) ) {
+				$folders[ $folder ] = content_url( rawurlencode( basename( $folder ) ) );
+			}
+		}
+		return $folders;
+	}
+
+	/**
+	 * Backups, logs and archives. A server rule closes a folder or an ending, so one file of each kind in a
+	 * folder is enough to ask about.
+	 *
+	 * @param string $base Folder.
+	 * @return array{0: array<int, array{0: string, 1: int}>, 1: bool} First path and number of others, and whether everything was looked at.
+	 */
+	private static function find_backups( $base ) {
+		$groups   = array();
+		$complete = self::find_in_uploads(
+			'(' . self::PRIVATE_NAMES . '|' . self::ARCHIVE_NAMES . ')',
+			static function ( $file ) use ( &$groups ) {
+				$name = $file->getFilename();
+				// PHP files have their own list, .htaccess files belong here.
+				if ( ! preg_match( '#^(\.ht.*|' . self::PHP_NAMES . ')$#i', $name ) ) {
+					$key = $file->getPath() . '|' . strtolower( $file->getExtension() );
+					if ( isset( $groups[ $key ] ) ) {
+						++$groups[ $key ][1];
+					} else {
+						$groups[ $key ] = array( $file->getPathname(), 0 );
+					}
+				}
+				return false;
+			},
+			1,
+			$base
+		)[1];
+		return array( array_values( $groups ), $complete );
 	}
 
 	/**
@@ -467,16 +575,17 @@ class Magaza_Bekcisi_Files {
 	}
 
 	/**
-	 * Files among the uploads. Stops after 5 seconds.
+	 * Files among the uploads or in another folder. Stops after 5 seconds.
 	 *
 	 * @param string   $names  Pattern for the name.
 	 * @param callable $wanted Second test, gets the file.
 	 * @param int      $limit  Stop after this many.
+	 * @param string   $base   Folder, the uploads when empty.
 	 *
 	 * @return array{0: string[], 1: bool} Paths and whether everything was looked at.
 	 */
-	private static function find_in_uploads( $names, $wanted, $limit ) {
-		$base  = wp_upload_dir( null, false )['basedir'];
+	private static function find_in_uploads( $names, $wanted, $limit, $base = '' ) {
+		$base  = '' !== $base ? $base : wp_upload_dir( null, false )['basedir'];
 		$paths = array();
 		$end   = microtime( true ) + 5;
 		if ( ! is_dir( $base ) || ! is_readable( $base ) ) {
@@ -538,7 +647,14 @@ class Magaza_Bekcisi_Files {
 					<thead><tr><th><?php esc_html_e( 'Dosya', 'magaza-bekcisi' ); ?></th><th><?php esc_html_e( 'Durum', 'magaza-bekcisi' ); ?></th></tr></thead>
 					<tbody>
 						<?php foreach ( $scan['found'] as $row ) : ?>
-							<tr><td><code><?php echo esc_html( $row[0] ); ?></code></td><td><?php echo 'open' === $row[1] ? '<strong>' . esc_html( $states[ $row[1] ] ) . '</strong>' : esc_html( $states[ $row[1] ] ); ?></td></tr>
+							<tr><td><code><?php echo esc_html( $row[0] ); ?></code>
+								<?php
+								if ( ! empty( $row[2] ) ) {
+									/* translators: %d: number of files. */
+									echo ' ' . esc_html( sprintf( __( 've aynı klasörde %d benzer dosya', 'magaza-bekcisi' ), (int) $row[2] ) );
+								}
+								?>
+							</td><td><?php echo 'open' === $row[1] ? '<strong>' . esc_html( $states[ $row[1] ] ) . '</strong>' : esc_html( $states[ $row[1] ] ); ?></td></tr>
 						<?php endforeach; ?>
 					</tbody>
 				</table>

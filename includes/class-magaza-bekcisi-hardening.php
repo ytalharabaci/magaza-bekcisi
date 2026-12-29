@@ -38,6 +38,8 @@ class Magaza_Bekcisi_Hardening {
 			add_action( 'template_redirect', array( __CLASS__, 'close_author_pages' ), 1 );
 			add_filter( 'rest_endpoints', array( __CLASS__, 'close_user_api' ) );
 			add_filter( 'oembed_response_data', array( __CLASS__, 'strip_oembed_author' ) );
+			add_filter( 'the_author', array( __CLASS__, 'hide_feed_author' ) );
+			add_filter( 'comment_class', array( __CLASS__, 'strip_comment_class' ) );
 			add_filter( 'wp_sitemaps_add_provider', array( __CLASS__, 'drop_user_sitemap' ), 10, 2 );
 			add_filter( 'rank_math/json_ld', array( __CLASS__, 'strip_schema_author' ), 999 );
 			add_filter( 'authenticate', array( __CLASS__, 'same_login_error' ), 99 );
@@ -120,6 +122,31 @@ class Magaza_Bekcisi_Hardening {
 	public static function strip_oembed_author( $data ) {
 		unset( $data['author_name'], $data['author_url'] );
 		return $data;
+	}
+
+	/**
+	 * Name the store as the writer in feeds: the display name is the login name unless somebody changed it.
+	 *
+	 * @param string $name Display name.
+	 * @return string
+	 */
+	public static function hide_feed_author( $name ) {
+		return is_feed() ? get_bloginfo( 'name' ) : $name;
+	}
+
+	/**
+	 * WordPress adds the login name to the class of comments and reviews written by members.
+	 *
+	 * @param string[] $classes Classes.
+	 * @return string[]
+	 */
+	public static function strip_comment_class( $classes ) {
+		return array_filter(
+			$classes,
+			static function ( $name ) {
+				return 0 !== strpos( $name, 'comment-author-' );
+			}
+		);
 	}
 
 	/**
