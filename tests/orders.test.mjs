@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { attemptOrder, checkoutPage, later, order, start, stop } from './site.mjs';
+import { atOnce, attemptOrder, checkoutPage, later, order, start, stop } from './site.mjs';
 
 before(() => start('shop', 9417), { timeout: 250000 });
 after(() => stop());
@@ -53,4 +53,17 @@ test('a refused shopper who keeps trying can order after ten minutes', async () 
 test('visitors behind an internal proxy address do not share one order limit', async () => {
   const options = { ip: '10.0.0.5', settings: { order_tries: 1 } };
   assert.deepEqual([await attemptOrder(options), await attemptOrder(options)], ['passed', 'passed']);
+});
+
+// Three visitors: one round may be lucky.
+for (const ip of ['78.160.2.11', '78.160.2.12', '78.160.2.13']) {
+  test(`orders sent at the same moment are all counted (${ip})`, async () => {
+    const options = { ip, settings: { order_tries: 5 } };
+    assert.deepEqual(await atOnce(30, () => attemptOrder(options)), { passed: 5, refused: 25 });
+  });
+}
+
+test('orders are limited on a database without locks too', async () => {
+  const options = { ip: '78.160.2.14', settings: { order_tries: 1 }, headers: { 'X-Lab-No-Locks': '1' } };
+  assert.deepEqual([await attemptOrder(options), await attemptOrder(options)], ['passed', 'refused']);
 });

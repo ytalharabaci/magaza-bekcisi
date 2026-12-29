@@ -4,7 +4,7 @@ Tags: woocommerce, security, country block, login limit, turkey
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 3. The file check lists backups and configuration files that are open to the web.
 
 == Changelog ==
+
+= 1.2.1 =
+* Security: passwords, orders and requests sent at the same moment are all counted. Before, some of them could get past the limits.
 
 = 1.2.0 =
 * New: the checkout block tells shoppers abroad that orders are closed before they fill in the form.

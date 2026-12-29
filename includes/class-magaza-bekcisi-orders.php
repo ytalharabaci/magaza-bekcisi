@@ -48,6 +48,7 @@ class Magaza_Bekcisi_Orders {
 		if ( $limit < 1 || '' === $id || Magaza_Bekcisi_Visitor::is_allowed_ip() || current_user_can( 'manage_woocommerce' ) ) {
 			return '';
 		}
+		Magaza_Bekcisi_Visitor::hold();
 		// The time runs from the first attempt: many shoppers can share one mobile address.
 		$seen = (array) get_transient( 'mbekci_order_' . $id );
 		if ( ( $seen['end'] ?? 0 ) <= time() ) {
@@ -58,6 +59,7 @@ class Magaza_Bekcisi_Orders {
 		}
 		++$seen['count'];
 		set_transient( 'mbekci_order_' . $id, $seen, $seen['end'] - time() );
+		Magaza_Bekcisi_Visitor::release();
 		return $seen['count'] > $limit ? __( 'Çok fazla sipariş denemesi yapıldı. Lütfen 10 dakika sonra yeniden deneyin.', 'magaza-bekcisi' ) : '';
 	}
 

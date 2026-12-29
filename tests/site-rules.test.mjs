@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { comment, php, request, signIn, start, stop } from './site.mjs';
+import { atOnce, comment, php, request, signIn, start, stop } from './site.mjs';
 
 before(() => start('plain', 9419), { timeout: 250000 });
 after(() => stop());
@@ -61,4 +61,14 @@ test('a manager who answers a comment does not show the login name', async () =>
   const { text } = await request('/hello-world/', { settings: { hide_users: 1 } });
   assert.match(text, /cevap/);
   assert.doesNotMatch(text, /comment-author-admin/);
+});
+
+test('requests sent at the same moment are all counted', async () => {
+  // Stay inside one minute.
+  const left = 60 - (Date.now() / 1000) % 60;
+  if (left < 8) await new Promise((next) => { setTimeout(next, left * 1000 + 500); });
+  for (const ip of ['78.160.4.11', '78.160.4.12', '78.160.4.13']) {
+    const options = { ip, settings: { rate_turkey: 5 } };
+    assert.deepEqual(await atOnce(30, () => request('/?s=x', options).then(({ status }) => status)), { 200: 5, 429: 25 });
+  }
 });

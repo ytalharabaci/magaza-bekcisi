@@ -22,7 +22,7 @@ class Magaza_Bekcisi_Login {
 		add_filter( 'woocommerce_registration_errors', array( __CLASS__, 'refuse_registration_abroad' ) );
 
 		add_filter( 'authenticate', array( __CLASS__, 'refuse_locked' ), 101, 3 );
-		add_action( 'wp_login_failed', array( __CLASS__, 'count_failure' ) );
+		add_action( 'wp_login_failed', array( __CLASS__, 'count_failure' ), 1 );
 		add_action( 'wp_login', array( __CLASS__, 'forget_failures' ), 10, 2 );
 	}
 
@@ -96,7 +96,8 @@ class Magaza_Bekcisi_Login {
 	}
 
 	/**
-	 * Refuse a locked address, even with the right password.
+	 * Refuse a locked address, even with the right password. After a wrong password the visitor's other
+	 * requests wait until count_failure() has counted it, so passwords sent together do not all get an answer.
 	 *
 	 * @param WP_User|WP_Error|null $user     Result so far.
 	 * @param string                $username User name.
@@ -107,7 +108,14 @@ class Magaza_Bekcisi_Login {
 		if ( '' === (string) $username && '' === (string) $password ) {
 			return $user;
 		}
-		$left = self::is_limited() ? self::lock_left() : 0;
+		if ( ! self::is_limited() ) {
+			return $user;
+		}
+		Magaza_Bekcisi_Visitor::hold();
+		$left = self::lock_left();
+		if ( $left > 0 || $user instanceof WP_User ) {
+			Magaza_Bekcisi_Visitor::release();
+		}
 		if ( $left < 1 ) {
 			return $user;
 		}
@@ -137,10 +145,23 @@ class Magaza_Bekcisi_Login {
 	 * @param string $username User name or e-mail address that was tried.
 	 */
 	public static function count_failure( $username ) {
-		// Trying again while locked must not make the lock longer.
-		if ( ! self::is_limited() || self::lock_left() > 0 ) {
+		if ( ! self::is_limited() ) {
 			return;
 		}
+		Magaza_Bekcisi_Visitor::hold();
+		// Trying again while locked must not make the lock longer.
+		if ( self::lock_left() < 1 ) {
+			self::add_failure( $username );
+		}
+		Magaza_Bekcisi_Visitor::release();
+	}
+
+	/**
+	 * Add one wrong password to the visitor's count.
+	 *
+	 * @param string $username User name or e-mail address that was tried.
+	 */
+	private static function add_failure( $username ) {
 		$id      = Magaza_Bekcisi_Visitor::counter_id();
 		$foreign = Magaza_Bekcisi_Visitor::is_foreign();
 		$tries   = (int) Magaza_Bekcisi_Settings::get( 'login_tries' );
@@ -177,16 +198,17 @@ class Magaza_Bekcisi_Login {
 	 * @param WP_User $user  User.
 	 */
 	public static function forget_failures( $login, $user = null ) {
+		Magaza_Bekcisi_Visitor::hold();
 		$key   = 'mbekci_fail_' . Magaza_Bekcisi_Visitor::counter_id();
 		$fails = (array) get_transient( $key );
-		if ( empty( $fails['names'] ) || $fails['end'] <= time() ) {
-			return;
+		if ( ! empty( $fails['names'] ) && $fails['end'] > time() ) {
+			unset( $fails['names'][ self::name_id( $login ) ] );
+			if ( $user instanceof WP_User ) {
+				unset( $fails['names'][ self::name_id( $user->user_email ) ] );
+			}
+			set_transient( $key, $fails, $fails['end'] - time() );
 		}
-		unset( $fails['names'][ self::name_id( $login ) ] );
-		if ( $user instanceof WP_User ) {
-			unset( $fails['names'][ self::name_id( $user->user_email ) ] );
-		}
-		set_transient( $key, $fails, $fails['end'] - time() );
+		Magaza_Bekcisi_Visitor::release();
 	}
 
 	/**
