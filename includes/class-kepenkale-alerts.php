@@ -3,14 +3,14 @@
  * E-mails the store owner about manager sign-ins from a new network, new managers, new plugins and changed
  * payment or protection settings.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Alerts {
+class Kepenkale_Alerts {
 
-	const NETWORKS_KEY = '_magaza_bekcisi_networks';
+	const NETWORKS_KEY = '_kepenkale_networks';
 
 	/**
 	 * Address in use when the request started: whoever changes the address cannot redirect the alert about it.
@@ -44,13 +44,13 @@ class Magaza_Bekcisi_Alerts {
 	 * Register hooks.
 	 */
 	public static function init() {
-		$to       = Magaza_Bekcisi_Settings::get( 'alert_email' );
+		$to       = Kepenkale_Settings::get( 'alert_email' );
 		self::$to = (string) ( $to ? $to : get_option( 'admin_email' ) );
-		add_action( 'admin_post_magaza_bekcisi_test_mail', array( __CLASS__, 'handle_test' ) );
-		if ( ! Magaza_Bekcisi_Settings::get( 'alerts' ) ) {
+		add_action( 'admin_post_kepenkale_test_mail', array( __CLASS__, 'handle_test' ) );
+		if ( ! Kepenkale_Settings::get( 'alerts' ) ) {
 			return;
 		}
-		self::$rules = Magaza_Bekcisi_Settings::all();
+		self::$rules = Kepenkale_Settings::all();
 		add_action( 'updated_option', array( __CLASS__, 'on_option' ), 10, 3 );
 		add_action( 'added_option', array( __CLASS__, 'on_new_option' ), 10, 2 );
 		add_action( 'shutdown', array( __CLASS__, 'send_changes' ), 5 );
@@ -58,7 +58,7 @@ class Magaza_Bekcisi_Alerts {
 		add_action( 'add_user_role', array( __CLASS__, 'on_role' ), 10, 2 );
 		add_action( 'set_user_role', array( __CLASS__, 'on_role' ), 10, 2 );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'on_install' ), 10, 2 );
-		register_deactivation_hook( MAGAZA_BEKCISI_FILE, array( __CLASS__, 'on_deactivation' ) );
+		register_deactivation_hook( KEPENKALE_FILE, array( __CLASS__, 'on_deactivation' ) );
 	}
 
 	/**
@@ -69,7 +69,7 @@ class Magaza_Bekcisi_Alerts {
 	 * @param WP_User $user  User.
 	 */
 	public static function on_login( $login, $user ) {
-		$ip = Magaza_Bekcisi_Visitor::ip();
+		$ip = Kepenkale_Visitor::ip();
 		if ( '' === $ip || ! $user instanceof WP_User || ! ( $user->has_cap( 'manage_options' ) || $user->has_cap( 'manage_woocommerce' ) ) ) {
 			return;
 		}
@@ -83,10 +83,10 @@ class Magaza_Bekcisi_Alerts {
 		update_user_meta( $user->ID, self::NETWORKS_KEY, array_slice( $known, -20 ) );
 
 		self::send(
-			__( 'Yönetim paneline yeni bir ağdan giriş yapıldı', 'magaza-bekcisi' ),
+			__( 'Yönetim paneline yeni bir ağdan giriş yapıldı', 'kepenkale-store-guard' ),
 			sprintf(
 				/* translators: 1: user name, 2: IP address, 3: date. */
-				__( "Kullanıcı: %1\$s\nIP: %2\$s\nTarih: %3\$s\n\nBu siz değilseniz şifrenizi hemen değiştirin ve profil sayfanızdan diğer oturumları kapatın.", 'magaza-bekcisi' ),
+				__( "Kullanıcı: %1\$s\nIP: %2\$s\nTarih: %3\$s\n\nBu siz değilseniz şifrenizi hemen değiştirin ve profil sayfanızdan diğer oturumları kapatın.", 'kepenkale-store-guard' ),
 				$user->user_login,
 				$ip,
 				wp_date( 'd.m.Y H:i' )
@@ -106,10 +106,10 @@ class Magaza_Bekcisi_Alerts {
 		}
 		$user = get_userdata( $user_id );
 		self::send(
-			__( 'Bir kullanıcıya yönetici yetkisi verildi', 'magaza-bekcisi' ),
+			__( 'Bir kullanıcıya yönetici yetkisi verildi', 'kepenkale-store-guard' ),
 			sprintf(
 				/* translators: 1: user name, 2: role, 3: date. */
-				__( "Kullanıcı: %1\$s\nYetki: %2\$s\nTarih: %3\$s\n\nBunu siz yapmadıysanız hesabı silin ve tüm şifreleri değiştirin.", 'magaza-bekcisi' ),
+				__( "Kullanıcı: %1\$s\nYetki: %2\$s\nTarih: %3\$s\n\nBunu siz yapmadıysanız hesabı silin ve tüm şifreleri değiştirin.", 'kepenkale-store-guard' ),
 				$user ? $user->user_login : $user_id,
 				$role,
 				wp_date( 'd.m.Y H:i' )
@@ -129,10 +129,10 @@ class Magaza_Bekcisi_Alerts {
 		}
 		if ( 'plugin' === ( $extra['type'] ?? '' ) ) {
 			/* translators: %s: plugin name. */
-			self::$changes[] = sprintf( __( 'Yeni eklenti kuruldu: %s', 'magaza-bekcisi' ), wp_strip_all_tags( $upgrader->new_plugin_data['Name'] ?? '?' ) );
+			self::$changes[] = sprintf( __( 'Yeni eklenti kuruldu: %s', 'kepenkale-store-guard' ), wp_strip_all_tags( $upgrader->new_plugin_data['Name'] ?? '?' ) );
 		} elseif ( 'theme' === ( $extra['type'] ?? '' ) ) {
 			/* translators: %s: theme name. */
-			self::$changes[] = sprintf( __( 'Yeni tema kuruldu: %s', 'magaza-bekcisi' ), wp_strip_all_tags( $upgrader->new_theme_data['Name'] ?? '?' ) );
+			self::$changes[] = sprintf( __( 'Yeni tema kuruldu: %s', 'kepenkale-store-guard' ), wp_strip_all_tags( $upgrader->new_theme_data['Name'] ?? '?' ) );
 		}
 	}
 
@@ -140,7 +140,7 @@ class Magaza_Bekcisi_Alerts {
 	 * Somebody switched this plugin off. Updates do not come here.
 	 */
 	public static function on_deactivation() {
-		self::$changes[] = __( 'Mağaza Bekçisi eklentisi kapatıldı', 'magaza-bekcisi' );
+		self::$changes[] = __( 'Kepenkale eklentisi kapatıldı', 'kepenkale-store-guard' );
 	}
 
 	/**
@@ -148,20 +148,20 @@ class Magaza_Bekcisi_Alerts {
 	 * protection switches itself off again when the server refuses it.
 	 */
 	private static function compare_rules() {
-		$new = Magaza_Bekcisi_Settings::all();
+		$new = Kepenkale_Settings::all();
 		if ( $new === self::$rules ) {
 			return;
 		}
-		foreach ( Magaza_Bekcisi_Settings::fields() as $section ) {
+		foreach ( Kepenkale_Settings::fields() as $section ) {
 			foreach ( $section['fields'] as $key => $field ) {
 				if ( in_array( $key, array( 'allowed_ips', 'exempt_paths' ), true ) ) {
 					if ( array_diff( explode( "\n", $new[ $key ] ), explode( "\n", self::$rules[ $key ] ) ) ) {
 						/* translators: %s: setting. */
-						self::$changes[] = sprintf( __( 'Yeni istisna eklendi: %s', 'magaza-bekcisi' ), $field['label'] );
+						self::$changes[] = sprintf( __( 'Yeni istisna eklendi: %s', 'kepenkale-store-guard' ), $field['label'] );
 					}
 				} elseif ( 'alerts' !== $key && in_array( $field['type'], array( 'checkbox', 'number' ), true ) && self::$rules[ $key ] && ! $new[ $key ] ) {
 					/* translators: %s: setting. */
-					self::$changes[] = sprintf( __( 'Koruma kapatıldı: %s', 'magaza-bekcisi' ), $field['text'] ?? $field['label'] );
+					self::$changes[] = sprintf( __( 'Koruma kapatıldı: %s', 'kepenkale-store-guard' ), $field['text'] ?? $field['label'] );
 				}
 			}
 		}
@@ -190,20 +190,20 @@ class Magaza_Bekcisi_Alerts {
 			$to   = self::accounts( $value );
 			if ( array_keys( $from ) !== array_keys( $to ) ) {
 				/* translators: 1: old accounts, 2: new accounts. */
-				self::$changes[] = sprintf( __( 'Havale hesapları (IBAN): %1$s → %2$s', 'magaza-bekcisi' ), $from ? implode( ', ', $from ) : '-', $to ? implode( ', ', $to ) : '-' );
+				self::$changes[] = sprintf( __( 'Havale hesapları (IBAN): %1$s → %2$s', 'kepenkale-store-guard' ), $from ? implode( ', ', $from ) : '-', $to ? implode( ', ', $to ) : '-' );
 			}
 			return;
 		}
 
-		if ( Magaza_Bekcisi_Settings::OPTION === $option ) {
-			$old   = array_merge( Magaza_Bekcisi_Settings::DEFAULTS, (array) $old );
-			$value = array_merge( Magaza_Bekcisi_Settings::DEFAULTS, (array) $value );
+		if ( Kepenkale_Settings::OPTION === $option ) {
+			$old   = array_merge( Kepenkale_Settings::DEFAULTS, (array) $old );
+			$value = array_merge( Kepenkale_Settings::DEFAULTS, (array) $value );
 			if ( $old['alerts'] && ! $value['alerts'] ) {
-				self::$changes[] = __( 'Mağaza Bekçisi uyarıları kapatıldı', 'magaza-bekcisi' );
+				self::$changes[] = __( 'Kepenkale uyarıları kapatıldı', 'kepenkale-store-guard' );
 			}
 			if ( $old['alert_email'] !== $value['alert_email'] ) {
 				/* translators: %s: e-mail address. */
-				self::$changes[] = sprintf( __( 'Uyarıların gönderileceği adres: %s', 'magaza-bekcisi' ), $value['alert_email'] ? $value['alert_email'] : get_option( 'admin_email' ) );
+				self::$changes[] = sprintf( __( 'Uyarıların gönderileceği adres: %s', 'kepenkale-store-guard' ), $value['alert_email'] ? $value['alert_email'] : get_option( 'admin_email' ) );
 			}
 			return;
 		}
@@ -220,7 +220,7 @@ class Magaza_Bekcisi_Alerts {
 		 *
 		 * @param array<string, string> $options Label by option name.
 		 */
-		$more = (array) apply_filters( 'magaza_bekcisi_watched_options', array() );
+		$more = (array) apply_filters( 'kepenkale_watched_options', array() );
 		if ( isset( $more[ $option ] ) ) {
 			self::$changes[] = (string) $more[ $option ];
 		} elseif ( preg_match( '/^woocommerce_.+_settings$/', $option ) && ! wp_doing_cron() ) {
@@ -243,11 +243,11 @@ class Magaza_Bekcisi_Alerts {
 	 */
 	private static function label( $option ) {
 		$labels = array(
-			'admin_email'        => __( 'Site yöneticisinin e-posta adresi', 'magaza-bekcisi' ),
-			'users_can_register' => __( 'Herkes üye olabilir', 'magaza-bekcisi' ),
-			'default_role'       => __( 'Yeni üyelerin yetkisi', 'magaza-bekcisi' ),
-			'siteurl'            => __( 'WordPress adresi', 'magaza-bekcisi' ),
-			'home'               => __( 'Site adresi', 'magaza-bekcisi' ),
+			'admin_email'        => __( 'Site yöneticisinin e-posta adresi', 'kepenkale-store-guard' ),
+			'users_can_register' => __( 'Herkes üye olabilir', 'kepenkale-store-guard' ),
+			'default_role'       => __( 'Yeni üyelerin yetkisi', 'kepenkale-store-guard' ),
+			'siteurl'            => __( 'WordPress adresi', 'kepenkale-store-guard' ),
+			'home'               => __( 'Site adresi', 'kepenkale-store-guard' ),
 		);
 		return $labels[ $option ];
 	}
@@ -282,7 +282,7 @@ class Magaza_Bekcisi_Alerts {
 					continue;
 				}
 				// A plugin renewing its own token on visitor requests must not send a message every hour.
-				$key = 'mbekci_pay_' . md5( $option . implode( ',', $fields[ $option ] ) );
+				$key = 'kepenkale_pay_' . md5( $option . implode( ',', $fields[ $option ] ) );
 				if ( ! is_user_logged_in() ) {
 					if ( get_transient( $key ) ) {
 						continue;
@@ -295,7 +295,7 @@ class Magaza_Bekcisi_Alerts {
 					$names[] = '' !== $title ? $title : $field;
 				}
 				/* translators: 1: payment method, 2: changed fields. */
-				self::$changes[] = sprintf( __( 'Ödeme yöntemi “%1$s”: %2$s', 'magaza-bekcisi' ), wp_strip_all_tags( $gateway->get_method_title() ), implode( ', ', $names ) );
+				self::$changes[] = sprintf( __( 'Ödeme yöntemi “%1$s”: %2$s', 'kepenkale-store-guard' ), wp_strip_all_tags( $gateway->get_method_title() ), implode( ', ', $names ) );
 			}
 		}
 		self::compare_rules();
@@ -303,14 +303,14 @@ class Magaza_Bekcisi_Alerts {
 			return;
 		}
 		$user = wp_get_current_user();
-		$ip   = Magaza_Bekcisi_Visitor::ip();
+		$ip   = Kepenkale_Visitor::ip();
 		self::send(
-			__( 'Önemli bir ayar değişti', 'magaza-bekcisi' ),
+			__( 'Önemli bir ayar değişti', 'kepenkale-store-guard' ),
 			sprintf(
 				/* translators: 1: list of changes, 2: user name, 3: IP address, 4: date. */
-				__( "%1\$s\n\nKullanıcı: %2\$s\nIP: %3\$s\nTarih: %4\$s\n\nBunu siz yapmadıysanız ayarı hemen düzeltin, tüm şifreleri değiştirin ve yönetici hesaplarını denetleyin.", 'magaza-bekcisi' ),
+				__( "%1\$s\n\nKullanıcı: %2\$s\nIP: %3\$s\nTarih: %4\$s\n\nBunu siz yapmadıysanız ayarı hemen düzeltin, tüm şifreleri değiştirin ve yönetici hesaplarını denetleyin.", 'kepenkale-store-guard' ),
 				'- ' . implode( "\n- ", array_unique( self::$changes ) ),
-				$user->exists() ? $user->user_login : __( 'oturum açılmamış', 'magaza-bekcisi' ),
+				$user->exists() ? $user->user_login : __( 'oturum açılmamış', 'kepenkale-store-guard' ),
 				'' !== $ip ? $ip : '-',
 				wp_date( 'd.m.Y H:i' )
 			)
@@ -323,9 +323,9 @@ class Magaza_Bekcisi_Alerts {
 	 */
 	public static function handle_test() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Bu işlem için yetkiniz yok.', 'magaza-bekcisi' ), 403 );
+			wp_die( esc_html__( 'Bu işlem için yetkiniz yok.', 'kepenkale-store-guard' ), 403 );
 		}
-		check_admin_referer( 'magaza_bekcisi_test_mail' );
+		check_admin_referer( 'kepenkale_test_mail' );
 		$reason = '';
 		add_action(
 			'wp_mail_failed',
@@ -334,17 +334,17 @@ class Magaza_Bekcisi_Alerts {
 			}
 		);
 		$sent = self::send(
-			__( 'Deneme e-postası', 'magaza-bekcisi' ),
-			__( 'Bu e-postayı okuyorsanız Mağaza Bekçisi uyarıları size ulaşıyor. Spam klasöründe bulduysanız e-posta ayarlarınızı gözden geçirin.', 'magaza-bekcisi' )
+			__( 'Deneme e-postası', 'kepenkale-store-guard' ),
+			__( 'Bu e-postayı okuyorsanız Kepenkale uyarıları size ulaşıyor. Spam klasöründe bulduysanız e-posta ayarlarınızı gözden geçirin.', 'kepenkale-store-guard' )
 		);
 		if ( $sent ) {
 			/* translators: %s: e-mail address. */
-			$text = sprintf( __( 'Deneme e-postası %s adresine gönderildi. Birkaç dakika içinde gelmezse spam klasörüne ve SMTP eklentinizin kayıtlarına bakın.', 'magaza-bekcisi' ), self::$to );
+			$text = sprintf( __( 'Deneme e-postası %s adresine gönderildi. Birkaç dakika içinde gelmezse spam klasörüne ve SMTP eklentinizin kayıtlarına bakın.', 'kepenkale-store-guard' ), self::$to );
 		} else {
 			/* translators: %s: reason. */
-			$text = sprintf( __( 'Deneme e-postası gönderilemedi. SMTP eklentinizin ayarlarını denetleyin. %s', 'magaza-bekcisi' ), wp_strip_all_tags( $reason ) );
+			$text = sprintf( __( 'Deneme e-postası gönderilemedi. SMTP eklentinizin ayarlarını denetleyin. %s', 'kepenkale-store-guard' ), wp_strip_all_tags( $reason ) );
 		}
-		Magaza_Bekcisi_Settings::redirect_with_notice( 'test_mail', $text, $sent ? 'success' : 'error' );
+		Kepenkale_Settings::redirect_with_notice( 'test_mail', $text, $sent ? 'success' : 'error' );
 	}
 
 	/**
@@ -353,14 +353,14 @@ class Magaza_Bekcisi_Alerts {
 	public static function render_test() {
 		?>
 		<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
-			<input type="hidden" name="action" value="magaza_bekcisi_test_mail">
-			<?php wp_nonce_field( 'magaza_bekcisi_test_mail' ); ?>
+			<input type="hidden" name="action" value="kepenkale_test_mail">
+			<?php wp_nonce_field( 'kepenkale_test_mail' ); ?>
 			<p>
-				<button type="submit" class="button"><?php esc_html_e( 'Deneme e-postası gönder', 'magaza-bekcisi' ); ?></button>
+				<button type="submit" class="button"><?php esc_html_e( 'Deneme e-postası gönder', 'kepenkale-store-guard' ); ?></button>
 				<span class="description">
 					<?php
 					/* translators: %s: e-mail address. */
-					echo esc_html( sprintf( __( 'Kayıtlı adrese gider: %s. Adresi değiştirdiyseniz önce kaydedin.', 'magaza-bekcisi' ), self::$to ) );
+					echo esc_html( sprintf( __( 'Kayıtlı adrese gider: %s. Adresi değiştirdiyseniz önce kaydedin.', 'kepenkale-store-guard' ), self::$to ) );
 					?>
 				</span>
 			</p>
@@ -375,13 +375,13 @@ class Magaza_Bekcisi_Alerts {
 	 */
 	private static function send( $subject, $message ) {
 		/* translators: %s: what happened. */
-		$subject = sprintf( __( 'Mağaza Bekçinizden haber var: %s', 'magaza-bekcisi' ), $subject );
+		$subject = sprintf( __( 'Kepenkale’den haber var: %s', 'kepenkale-store-guard' ), $subject );
 		// The sender is often the store's order address, so the message has to say who wrote it.
 		$message .= "\n\n-- \n" . sprintf(
 			/* translators: 1: site address, 2: address of the settings screen. */
-			__( "Bu e-postayı %1\$s sitenizdeki Mağaza Bekçisi eklentisi gönderdi.\nUyarı ayarları: %2\$s", 'magaza-bekcisi' ),
+			__( "Bu e-postayı %1\$s sitenizdeki Kepenkale eklentisi gönderdi.\nUyarı ayarları: %2\$s", 'kepenkale-store-guard' ),
 			home_url(),
-			Magaza_Bekcisi_Settings::url()
+			Kepenkale_Settings::url()
 		);
 		return wp_mail( self::$to, '[' . wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES ) . '] ' . $subject, $message );
 	}

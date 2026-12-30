@@ -33,15 +33,17 @@ test('a longer list of exceptions is reported', async () => {
 
 test('file protection that cannot be switched on is not reported as switched off', async () => {
   const { protect_files: on } = await php(`add_filter( 'pre_http_request', function () { return new WP_Error( 'lab', 'no answer' ); } );
-    update_option( 'magaza_bekcisi', array_merge( Magaza_Bekcisi_Settings::all(), array( 'protect_files' => 1 ) ) ); return Magaza_Bekcisi_Settings::all();`);
+    update_option( 'kepenkale', array_merge( Kepenkale_Settings::all(), array( 'protect_files' => 1 ) ) ); return Kepenkale_Settings::all();`);
   assert.equal(on, 0);
+  // A new request: what is really saved, not what the first one remembered.
+  assert.equal(await php("global $wpdb; return maybe_unserialize( $wpdb->get_var( \"SELECT option_value FROM $wpdb->options WHERE option_name = 'kepenkale'\" ) )['protect_files'];"), 0);
   assert.equal(await mails(), '');
 });
 
 test('switching the plugin off is reported', async () => {
-  await php("deactivate_plugins( 'magaza-bekcisi/magaza-bekcisi.php' ); return is_plugin_active( 'magaza-bekcisi/magaza-bekcisi.php' );");
-  assert.match(await mails(), /Mağaza Bekçisi eklentisi kapatıldı/);
-  assert.equal(await php("return activate_plugin( 'magaza-bekcisi/magaza-bekcisi.php' );"), null);
+  await php("deactivate_plugins( 'kepenkale-store-guard/kepenkale-store-guard.php' ); return is_plugin_active( 'kepenkale-store-guard/kepenkale-store-guard.php' );");
+  assert.match(await mails(), /Kepenkale eklentisi kapatıldı/);
+  assert.equal(await php("return activate_plugin( 'kepenkale-store-guard/kepenkale-store-guard.php' );"), null);
 });
 
 test('nothing is sent when alerts are off', async () => {

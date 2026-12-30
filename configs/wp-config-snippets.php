@@ -29,7 +29,7 @@ define( 'WP_DEBUG_DISPLAY', false );
 // define( 'WP_DEBUG_LOG', '/home/kullanici/logs/wp-errors.log' );
 
 // Yurt dışındayken panele giremiyorsanız açın, dönünce silin.
-// define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );
+// define( 'KEPENKALE_ALLOW_FOREIGN', true );
 
 // Hatalı şifre yüzünden kilitlendiyseniz açın, girince silin.
-// define( 'MAGAZA_BEKCISI_UNLOCK', true );
+// define( 'KEPENKALE_UNLOCK', true );

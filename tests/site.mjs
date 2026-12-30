@@ -47,18 +47,19 @@ export const stop = () => {
  */
 export const start = async (kind, at) => {
   port = at + Number(process.env.PORT_OFFSET || 0);
-  name = `mbekci-test-${port}`;
+  name = `kepenkale-test-${port}`;
   stop();
   docker('network', 'create', name);
   docker('run', '--detach', '--name', `${name}-db`, '--network', name, '--tmpfs', '/var/lib/mysql',
     '-e', 'MARIADB_DATABASE=wp', '-e', 'MARIADB_USER=wp', '-e', 'MARIADB_PASSWORD=wp', '-e', 'MARIADB_RANDOM_ROOT_PASSWORD=1', DATABASE);
   const env = Object.entries({
     WORDPRESS_DB_HOST: `${name}-db`, WORDPRESS_DB_USER: 'wp', WORDPRESS_DB_PASSWORD: 'wp', WORDPRESS_DB_NAME: 'wp',
-    WORDPRESS_CONFIG_EXTRA: "define( 'MBEKCI_LAB', true ); define( 'DISABLE_WP_CRON', true );",
+    WORDPRESS_CONFIG_EXTRA: "define( 'KEPENKALE_LAB', true ); define( 'DISABLE_WP_CRON', true );",
   }).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
   // Apache listens on the outside port too, so the site can reach itself under its own address.
-  docker('run', '--detach', '--name', name, '--network', name, '--publish', `127.0.0.1:${port}:${port}`, ...env,
-    '--mount', `type=bind,source=${PLUGIN},target=/var/www/html/wp-content/plugins/magaza-bekcisi,readonly`,
+  // No name server: the plugin has to work without looking anything up.
+  docker('run', '--detach', '--name', name, '--network', name, '--dns', '127.0.0.1', '--publish', `127.0.0.1:${port}:${port}`, ...env,
+    '--mount', `type=bind,source=${PLUGIN},target=/var/www/html/wp-content/plugins/kepenkale-store-guard,readonly`,
     '--mount', `type=bind,source=${join(ROOT, 'tests', 'mu-plugins')},target=/var/www/html/wp-content/mu-plugins,readonly`,
     '--entrypoint', 'sh', WORDPRESS, '-c', `echo 'Listen ${port}' >> /etc/apache2/ports.conf && sed -i 's/:80>/:80 *:${port}>/' /etc/apache2/sites-enabled/000-default.conf && exec docker-entrypoint.sh apache2-foreground`);
   try {
@@ -67,9 +68,9 @@ export const start = async (kind, at) => {
       i=0; until [ -f wp-config.php ] && wp db query 'SELECT 1' --skip-ssl >/dev/null 2>&1; do i=$((i+1)); [ $i -lt 90 ] || { wp db query 'SELECT 1' --skip-ssl; exit 1; }; sleep 1; done
       wp core install --url=http://127.0.0.1:${port} --title=Deneme --admin_user=admin --admin_password=yonetici-sifre --admin_email=admin@example.com --skip-email
       ${kind === 'shop' ? 'wp plugin install woocommerce --activate; wp plugin list' : '' /* WooCommerce ends the first command after its installation. */}
-      wp plugin activate magaza-bekcisi
-      wp plugin is-active magaza-bekcisi
-      wp eval 'mbekci_lab_setup();'`);
+      wp plugin activate kepenkale-store-guard
+      wp plugin is-active kepenkale-store-guard
+      wp eval 'kepenkale_lab_setup();'`);
     product = JSON.parse((await request('/?lab=ready')).text).product;
   } catch (error) {
     const log = spawnSync('docker', ['logs', '--tail', '30', name], { encoding: 'utf8' });
@@ -89,7 +90,7 @@ export const php = async (code, options = {}) => {
 };
 
 /** Change saved settings. */
-export const save = (settings, options) => php(`update_option( 'magaza_bekcisi', array_merge( Magaza_Bekcisi_Settings::all(), json_decode( '${JSON.stringify(settings)}', true ) ) ); return Magaza_Bekcisi_Settings::all();`, options);
+export const save = (settings, options) => php(`update_option( 'kepenkale', array_merge( Kepenkale_Settings::all(), json_decode( '${JSON.stringify(settings)}', true ) ) ); return Kepenkale_Settings::all();`, options);
 
 /** E-mails since the last call, as one text. */
 export const mails = async () => (await php("$mails = get_option( 'lab_mails', array() ); delete_option( 'lab_mails' ); return $mails;")).join('\n=====\n');
@@ -131,7 +132,7 @@ const JSON_TYPE = { 'Content-Type': 'application/json' };
 /** One order attempt without a cart: enough to be counted, no order is made. */
 export const attemptOrder = async (options, route = 'checkout') => {
   const { status, text } = await request(`/wp-json/wc/store/v1/${route}`, { ...options, headers: { ...options.headers, ...JSON_TYPE }, body: ORDER });
-  if (text.includes('"magaza_bekcisi_order_refused"')) return 'refused';
+  if (text.includes('"kepenkale_order_refused"')) return 'refused';
   // WooCommerce itself stops the attempt after our check.
   if (text.includes('"woocommerce_rest_missing_nonce"')) return 'passed';
   throw new Error(`Unexpected order answer ${status}: ${text.slice(0, 500)}`);

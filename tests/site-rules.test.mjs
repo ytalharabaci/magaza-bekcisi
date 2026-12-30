@@ -40,11 +40,36 @@ for (const [ip, last] of [['78.160.4.1', 429], ['10.0.0.7', 200]]) {
 for (const [ip, expected] of [['10.0.0.8', true], ['78.160.4.8', false]]) {
   test(`the settings screen ${expected ? 'warns' : 'does not warn'} about an internal address (${ip})`, async () => {
     const [, Cookie] = await signIn('admin', 'yonetici-sifre', { ip });
-    const { text } = await request('/wp-admin/options-general.php?page=magaza-bekcisi', { ip, headers: { Cookie } });
+    const { text } = await request('/wp-admin/options-general.php?page=kepenkale-store-guard', { ip, headers: { Cookie } });
     assert.match(text, /Bağlantınız/);
     assert.equal(text.includes('gerçek IP adresini göremiyor'), expected);
   });
 }
+
+const crawlers = {
+  Googlebot: ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', '66.249.66.1', '2001:4860:4801:10::1'],
+  AdsBot: ['AdsBot-Google (+http://www.google.com/adsbot.html)', '209.85.238.1'],
+  Bingbot: ['Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)', '157.55.39.1'],
+  Yandex: ['Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)', '5.255.253.1', '2a02:6b8::1'],
+};
+for (const [name, [agent, ...addresses]] of Object.entries(crawlers)) {
+  for (const ip of addresses) {
+    test(`${name} may visit a site that is closed abroad (${ip})`, async () => {
+      assert.equal((await request('/', { ...abroad, ip, headers: { 'User-Agent': agent } })).status, 200);
+      assert.equal((await request('/', { ...abroad, ip, headers: { 'User-Agent': 'Mozilla/5.0' } })).status, 403);
+    });
+  }
+  test(`a visitor who only says to be ${name} stays out`, async () => {
+    assert.equal((await request('/', { ...abroad, headers: { 'User-Agent': agent } })).status, 403);
+  });
+}
+
+test('the plugin never asks a name server', async () => {
+  assert.deepEqual(await php(`$found = array();
+    foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( KEPENKALE_DIR . 'includes', FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+      if ( preg_match( '/\\b(gethostby\\w+|dns_\\w+|checkdnsrr|getmxrr)\\s*\\(/', file_get_contents( $file ) ) ) { $found[] = $file->getFilename(); }
+    } return $found;`), []);
+});
 
 for (const feed of ['/feed/', '/feed/atom/']) {
   test(`${feed} does not show who wrote a post`, async () => {

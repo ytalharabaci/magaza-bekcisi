@@ -35,19 +35,19 @@ await Promise.all([
       return 'yönlendirme döngüsü';
     })),
   ...[['x-content-type-options', /nosniff/], ['x-frame-options', /SAMEORIGIN|DENY/i], ['referrer-policy', /./]].map(([h, re]) =>
-    check(`Başlık: ${h}`, 'Ayarlar > Mağaza Bekçisi > Güvenlik başlıkları, ardından sayfa önbelleğini temizleyin', async () => (re.test((await get('/')).headers.get(h) || '') ? '' : 'yok ya da eksik'))),
+    check(`Başlık: ${h}`, 'Ayarlar > Kepenkale > Güvenlik başlıkları, ardından sayfa önbelleğini temizleyin', async () => (re.test((await get('/')).headers.get(h) || '') ? '' : 'yok ya da eksik'))),
   ...['/wp-config.php', '/.env', '/.git/config', '/readme.html', '/wp-content/debug.log', '/error_log', '/wp-content/uploads/', '/wp-admin/install.php'].map((p) =>
-    check(`Kapalı: ${p}`, 'Ayarlar > Mağaza Bekçisi > Kritik dosyalar', denied(p))),
-  check('XML-RPC kapalı', 'Ayarlar > Mağaza Bekçisi > XML-RPC', async () => {
+    check(`Kapalı: ${p}`, 'Ayarlar > Kepenkale > Kritik dosyalar', denied(p))),
+  check('XML-RPC kapalı', 'Ayarlar > Kepenkale > XML-RPC', async () => {
     const r = await get('/xmlrpc.php', { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: '<?xml version="1.0"?><methodCall><methodName>system.listMethods</methodName><params/></methodCall>' });
     return /wp\.getUsersBlogs|pingback\.ping/.test(await r.text()) ? 'yöntemler listeleniyor' : '';
   }),
-  check('Kullanıcı adı: /?author=1', 'Ayarlar > Mağaza Bekçisi > Kullanıcı adları', async () => {
+  check('Kullanıcı adı: /?author=1', 'Ayarlar > Kepenkale > Kullanıcı adları', async () => {
     const to = (await get('/?author=1')).headers.get('location') || '';
     return /\/author\//.test(to) ? `adı gösteriyor: ${to}` : '';
   }),
-  check('Kullanıcı adı: REST API', 'Ayarlar > Mağaza Bekçisi > Kullanıcı adları', denied('/wp-json/wp/v2/users')),
-  check('Kullanıcı adı: oEmbed ve sayfa kaynağı', 'Ayarlar > Mağaza Bekçisi > Kullanıcı adları', async () => {
+  check('Kullanıcı adı: REST API', 'Ayarlar > Kepenkale > Kullanıcı adları', denied('/wp-json/wp/v2/users')),
+  check('Kullanıcı adı: oEmbed ve sayfa kaynağı', 'Ayarlar > Kepenkale > Kullanıcı adları', async () => {
     const [embed, page] = await Promise.all([get(`/wp-json/oembed/1.0/embed?url=${encodeURIComponent(`${SITE}/`)}`), get('/')].map(async (r) => (await r).text()));
     return /"author_(name|url)"/.test(embed) || /\/author\/[^"\\]+/.test(page) ? 'yazar bilgisi görünüyor' : '';
   }),

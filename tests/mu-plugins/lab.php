@@ -1,16 +1,16 @@
 <?php
 /**
  * Test site only, never shipped: lets a test choose its visitor address and settings, move time forward and
- * run code. Does nothing unless the test server defines MBEKCI_LAB.
+ * run code. Does nothing unless the test server defines KEPENKALE_LAB.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
-if ( ! defined( 'MBEKCI_LAB' ) || ! MBEKCI_LAB ) {
+if ( ! defined( 'KEPENKALE_LAB' ) || ! KEPENKALE_LAB ) {
 	return;
 }
 if ( ! empty( $_SERVER['HTTP_X_LAB_UNLOCK'] ) ) {
-	define( 'MAGAZA_BEKCISI_UNLOCK', true );
+	define( 'KEPENKALE_UNLOCK', true );
 }
 if ( ! empty( $_SERVER['HTTP_X_LAB_IP'] ) ) {
 	$_SERVER['REMOTE_ADDR'] = $_SERVER['HTTP_X_LAB_IP'];
@@ -50,7 +50,7 @@ if ( ! empty( $_SERVER['HTTP_X_LAB_OFFLINE'] ) ) {
 
 // Settings for one request, so a test does not change the next one.
 add_filter(
-	'option_magaza_bekcisi',
+	'option_kepenkale',
 	static function ( $settings ) {
 		$own = json_decode( rawurldecode( $_SERVER['HTTP_X_LAB_SETTINGS'] ?? '' ), true );
 		return array_merge( (array) $settings, (array) $own );
@@ -60,18 +60,18 @@ add_filter(
 /**
  * The rules of WordPress, written by hand: the plugin has to work next to them.
  */
-function mbekci_lab_htaccess() {
+function kepenkale_lab_htaccess() {
 	file_put_contents( ABSPATH . '.htaccess', "# BEGIN WordPress\nRewriteEngine On\nRewriteBase /\nRewriteRule ^index\\.php$ - [L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule . /index.php [L]\n# END WordPress\n" );
 }
 
 /**
  * Prepare the store. The last option tells the tests that everything is ready.
  */
-function mbekci_lab_setup() {
+function kepenkale_lab_setup() {
 	$GLOBALS['wp_rewrite']->set_permalink_structure( '/%postname%/' );
 	flush_rewrite_rules();
-	mbekci_lab_htaccess();
-	update_option( 'magaza_bekcisi', Magaza_Bekcisi_Settings::DEFAULTS );
+	kepenkale_lab_htaccess();
+	update_option( 'kepenkale', Kepenkale_Settings::DEFAULTS );
 	wp_create_user( 'musteri', 'musteri-sifre', 'musteri@example.com' );
 
 	if ( class_exists( 'WooCommerce' ) ) {
@@ -83,7 +83,7 @@ function mbekci_lab_setup() {
 		$product->set_regular_price( '10' );
 		$product->set_virtual( true );
 		$product->set_status( 'publish' );
-		update_option( 'mbekci_lab_product', $product->save() );
+		update_option( 'kepenkale_lab_product', $product->save() );
 	}
 	update_option( 'lab_ready', 1 );
 }
@@ -95,10 +95,10 @@ function mbekci_lab_setup() {
  * @param int   $seconds Seconds.
  * @return mixed
  */
-function mbekci_lab_shift( $value, $seconds ) {
+function kepenkale_lab_shift( $value, $seconds ) {
 	if ( is_array( $value ) ) {
 		foreach ( $value as $key => $item ) {
-			$value[ $key ] = mbekci_lab_shift( $item, $seconds );
+			$value[ $key ] = kepenkale_lab_shift( $item, $seconds );
 		}
 		return $value;
 	}
@@ -109,7 +109,7 @@ function mbekci_lab_shift( $value, $seconds ) {
 add_action(
 	'set_transient',
 	static function ( $name ) {
-		if ( 0 === strpos( $name, 'mbekci_' ) ) {
+		if ( 0 === strpos( $name, 'kepenkale_' ) ) {
 			update_option( 'lab_owner_' . $name, $_SERVER['REMOTE_ADDR'], false );
 		}
 	}
@@ -142,12 +142,12 @@ add_action(
 				foreach ( array( '_transient_', '_transient_timeout_' ) as $prefix ) {
 					$option = $prefix . substr( $name, strlen( 'lab_owner_' ) );
 					if ( false !== get_option( $option ) ) {
-						$moved += (int) update_option( $option, mbekci_lab_shift( get_option( $option ), (int) $_GET['seconds'] ) );
+						$moved += (int) update_option( $option, kepenkale_lab_shift( get_option( $option ), (int) $_GET['seconds'] ) );
 					}
 				}
 			}
 		}
-		echo wp_json_encode( array( 'ready' => (bool) get_option( 'lab_ready' ), 'product' => (int) get_option( 'mbekci_lab_product' ), 'moved' => $moved ) );
+		echo wp_json_encode( array( 'ready' => (bool) get_option( 'lab_ready' ), 'product' => (int) get_option( 'kepenkale_lab_product' ), 'moved' => $moved ) );
 		exit;
 	},
 	0

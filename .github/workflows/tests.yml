@@ -28,10 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Check what is shipped, not the whole repository.
-      - run: mkdir -p build/magaza-bekcisi && git archive HEAD | tar -x -C build/magaza-bekcisi
+      - run: mkdir -p build/kepenkale-store-guard && git archive HEAD | tar -x -C build/kepenkale-store-guard
       - uses: WordPress/plugin-check-action@v1
         with:
-          build-dir: ./build/magaza-bekcisi
+          build-dir: ./build/kepenkale-store-guard
 
   rules:
     name: ${{ matrix.file }}
