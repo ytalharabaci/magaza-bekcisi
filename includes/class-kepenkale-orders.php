@@ -5,12 +5,12 @@
  * Covers the classic checkout, the checkout block (Store API) and the "pay for order" page.
  * Payment provider callbacks use other addresses and never reach these checks.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Orders {
+class Kepenkale_Orders {
 
 	const WINDOW = 600; // Attempts are counted over 10 minutes.
 
@@ -31,7 +31,7 @@ class Magaza_Bekcisi_Orders {
 	 * @return bool
 	 */
 	private static function is_closed() {
-		return Magaza_Bekcisi_Settings::get( 'foreign_orders' ) && Magaza_Bekcisi_Visitor::is_foreign() && ! current_user_can( 'manage_woocommerce' );
+		return Kepenkale_Settings::get( 'foreign_orders' ) && Kepenkale_Visitor::is_foreign() && ! current_user_can( 'manage_woocommerce' );
 	}
 
 	/**
@@ -41,16 +41,16 @@ class Magaza_Bekcisi_Orders {
 	 */
 	private static function refusal() {
 		if ( self::is_closed() ) {
-			return Magaza_Bekcisi_Settings::order_message();
+			return Kepenkale_Settings::order_message();
 		}
-		$limit = (int) Magaza_Bekcisi_Settings::get( 'order_tries' );
-		$id    = Magaza_Bekcisi_Visitor::counter_id();
-		if ( $limit < 1 || '' === $id || Magaza_Bekcisi_Visitor::is_allowed_ip() || current_user_can( 'manage_woocommerce' ) ) {
+		$limit = (int) Kepenkale_Settings::get( 'order_tries' );
+		$id    = Kepenkale_Visitor::counter_id();
+		if ( $limit < 1 || '' === $id || Kepenkale_Visitor::is_allowed_ip() || current_user_can( 'manage_woocommerce' ) ) {
 			return '';
 		}
-		Magaza_Bekcisi_Visitor::hold();
+		Kepenkale_Visitor::hold();
 		// The time runs from the first attempt: many shoppers can share one mobile address.
-		$seen = (array) get_transient( 'mbekci_order_' . $id );
+		$seen = (array) get_transient( 'kepenkale_order_' . $id );
 		if ( ( $seen['end'] ?? 0 ) <= time() ) {
 			$seen = array(
 				'end'   => time() + self::WINDOW,
@@ -58,9 +58,9 @@ class Magaza_Bekcisi_Orders {
 			);
 		}
 		++$seen['count'];
-		set_transient( 'mbekci_order_' . $id, $seen, $seen['end'] - time() );
-		Magaza_Bekcisi_Visitor::release();
-		return $seen['count'] > $limit ? __( 'Çok fazla sipariş denemesi yapıldı. Lütfen 10 dakika sonra yeniden deneyin.', 'magaza-bekcisi' ) : '';
+		set_transient( 'kepenkale_order_' . $id, $seen, $seen['end'] - time() );
+		Kepenkale_Visitor::release();
+		return $seen['count'] > $limit ? __( 'Çok fazla sipariş denemesi yapıldı. Lütfen 10 dakika sonra yeniden deneyin.', 'kepenkale-store-guard' ) : '';
 	}
 
 	/**
@@ -68,7 +68,7 @@ class Magaza_Bekcisi_Orders {
 	 */
 	public static function show_notice() {
 		if ( self::is_closed() ) {
-			wc_print_notice( esc_html( Magaza_Bekcisi_Settings::order_message() ), 'error' );
+			wc_print_notice( esc_html( Kepenkale_Settings::order_message() ), 'error' );
 		}
 	}
 
@@ -79,7 +79,7 @@ class Magaza_Bekcisi_Orders {
 	 * @return string
 	 */
 	public static function show_block_notice( $html ) {
-		return self::is_closed() ? wc_print_notice( esc_html( Magaza_Bekcisi_Settings::order_message() ), 'error', array(), true ) . $html : $html;
+		return self::is_closed() ? wc_print_notice( esc_html( Kepenkale_Settings::order_message() ), 'error', array(), true ) . $html : $html;
 	}
 
 	/**
@@ -119,6 +119,6 @@ class Magaza_Bekcisi_Orders {
 			return $response;
 		}
 		$reason = self::refusal();
-		return '' === $reason ? $response : new WP_Error( 'magaza_bekcisi_order_refused', $reason, array( 'status' => 403 ) );
+		return '' === $reason ? $response : new WP_Error( 'kepenkale_order_refused', $reason, array( 'status' => 403 ) );
 	}
 }

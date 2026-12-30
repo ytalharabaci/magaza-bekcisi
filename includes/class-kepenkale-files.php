@@ -5,27 +5,27 @@
  * The web server hands out static files without starting PHP, so only a server rule can protect them.
  * Every request made here goes to the site itself, never to another service.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Files {
+class Kepenkale_Files {
 
-	const BEGIN  = '# BEGIN Magaza Bekcisi';
-	const END    = '# END Magaza Bekcisi';
-	const STATUS = 'magaza_bekcisi_files';
-	const SCAN   = 'mbekci_scan';
+	const BEGIN  = '# BEGIN Kepenkale';
+	const END    = '# END Kepenkale';
+	const STATUS = 'kepenkale_files';
+	const SCAN   = 'kepenkale_scan';
 
 	/**
 	 * Option: names of the security headers the server already sends.
 	 */
-	const HEADERS = 'magaza_bekcisi_headers';
+	const HEADERS = 'kepenkale_headers';
 
 	/**
 	 * Option: plugin version that last looked at the rules.
 	 */
-	const VERSION = 'magaza_bekcisi_version';
+	const VERSION = 'kepenkale_version';
 
 	/**
 	 * File names nobody should be able to download. Valid in PHP, Apache and nginx.
@@ -54,12 +54,12 @@ class Magaza_Bekcisi_Files {
 	 */
 	public static function init() {
 		self::answer_check();
-		add_action( 'add_option_' . Magaza_Bekcisi_Settings::OPTION, array( __CLASS__, 'on_add' ), 10, 2 );
-		add_action( 'update_option_' . Magaza_Bekcisi_Settings::OPTION, array( __CLASS__, 'on_update' ), 10, 2 );
+		add_action( 'add_option_' . Kepenkale_Settings::OPTION, array( __CLASS__, 'on_add' ), 10, 2 );
+		add_action( 'update_option_' . Kepenkale_Settings::OPTION, array( __CLASS__, 'on_update' ), 10, 2 );
 		add_action( 'activated_plugin', array( __CLASS__, 'on_activated' ) );
 		add_action( 'admin_init', array( __CLASS__, 'renew' ) );
-		add_action( 'admin_post_magaza_bekcisi_scan', array( __CLASS__, 'handle_scan' ) );
-		register_deactivation_hook( MAGAZA_BEKCISI_FILE, array( __CLASS__, 'remove' ) );
+		add_action( 'admin_post_kepenkale_scan', array( __CLASS__, 'handle_scan' ) );
+		register_deactivation_hook( KEPENKALE_FILE, array( __CLASS__, 'remove' ) );
 	}
 
 	/**
@@ -98,7 +98,7 @@ class Magaza_Bekcisi_Files {
 	 * @param string $plugin Plugin file.
 	 */
 	public static function on_activated( $plugin ) {
-		if ( plugin_basename( MAGAZA_BEKCISI_FILE ) === $plugin && Magaza_Bekcisi_Settings::get( 'protect_files' ) ) {
+		if ( plugin_basename( KEPENKALE_FILE ) === $plugin && Kepenkale_Settings::get( 'protect_files' ) ) {
 			self::apply();
 		}
 	}
@@ -108,17 +108,17 @@ class Magaza_Bekcisi_Files {
 	 * try is a day later.
 	 */
 	public static function renew() {
-		if ( MAGAZA_BEKCISI_VERSION === get_option( self::VERSION ) || wp_doing_ajax() || ! current_user_can( 'manage_options' ) || get_transient( 'mbekci_renew' ) ) {
+		if ( KEPENKALE_VERSION === get_option( self::VERSION ) || wp_doing_ajax() || ! current_user_can( 'manage_options' ) || get_transient( 'kepenkale_renew' ) ) {
 			return;
 		}
-		if ( Magaza_Bekcisi_Settings::get( 'protect_files' ) && ! self::rules_are_current() ) {
+		if ( Kepenkale_Settings::get( 'protect_files' ) && ! self::rules_are_current() ) {
 			if ( '' !== self::write_checked() ) {
-				set_transient( 'mbekci_renew', 1, DAY_IN_SECONDS );
+				set_transient( 'kepenkale_renew', 1, DAY_IN_SECONDS );
 				return;
 			}
 			delete_transient( self::SCAN );
 		}
-		update_option( self::VERSION, MAGAZA_BEKCISI_VERSION );
+		update_option( self::VERSION, KEPENKALE_VERSION );
 	}
 
 	/**
@@ -151,8 +151,8 @@ class Magaza_Bekcisi_Files {
 		if ( '' === $error ) {
 			return;
 		}
-		Magaza_Bekcisi_Settings::add_error( 'files', $error );
-		update_option( Magaza_Bekcisi_Settings::OPTION, array_merge( Magaza_Bekcisi_Settings::all(), array( 'protect_files' => 0 ) ) );
+		Kepenkale_Settings::add_error( 'files', $error );
+		update_option( Kepenkale_Settings::OPTION, array_merge( Kepenkale_Settings::all(), array( 'protect_files' => 0 ) ) );
 	}
 
 	/**
@@ -162,25 +162,25 @@ class Magaza_Bekcisi_Files {
 	 */
 	private static function write_checked() {
 		global $is_nginx;
-		$by_hand = ' ' . __( 'Kuralları bu ekranın altındaki “Kuralları elle ekleme” bölümünden alabilirsiniz.', 'magaza-bekcisi' );
+		$by_hand = ' ' . __( 'Kuralları bu ekranın altındaki “Kuralları elle ekleme” bölümünden alabilirsiniz.', 'kepenkale-store-guard' );
 		if ( $is_nginx || is_multisite() ) {
-			return __( 'Dosya koruması açılmadı: bu sunucuda kuralları eklenti yazamaz.', 'magaza-bekcisi' ) . $by_hand;
+			return __( 'Dosya koruması açılmadı: bu sunucuda kuralları eklenti yazamaz.', 'kepenkale-store-guard' ) . $by_hand;
 		}
 		$fs    = self::filesystem();
 		$files = self::rule_files();
 		if ( ! $fs || ! $files ) {
-			return __( 'Dosya koruması açılmadı: .htaccess dosyasına yazma izni yok.', 'magaza-bekcisi' ) . $by_hand;
+			return __( 'Dosya koruması açılmadı: .htaccess dosyasına yazma izni yok.', 'kepenkale-store-guard' ) . $by_hand;
 		}
 
 		$before = array();
 		foreach ( $files as $file => $rules ) {
 			$before[ $file ] = $fs->exists( $file ) ? $fs->get_contents( $file ) : null;
 			if ( false === $before[ $file ] || ! $fs->is_writable( null === $before[ $file ] ? dirname( $file ) : $file ) ) {
-				return __( 'Dosya koruması açılmadı: .htaccess dosyasına yazma izni yok.', 'magaza-bekcisi' ) . $by_hand;
+				return __( 'Dosya koruması açılmadı: .htaccess dosyasına yazma izni yok.', 'kepenkale-store-guard' ) . $by_hand;
 			}
 		}
 		if ( ! self::site_answers() ) {
-			return __( 'Dosya koruması açılmadı: siteniz kendine bağlanamadığı için kuralların siteyi bozup bozmadığı denetlenemedi.', 'magaza-bekcisi' ) . $by_hand;
+			return __( 'Dosya koruması açılmadı: siteniz kendine bağlanamadığı için kuralların siteyi bozup bozmadığı denetlenemedi.', 'kepenkale-store-guard' ) . $by_hand;
 		}
 
 		$with_html = ! self::has_html_uploads();
@@ -189,7 +189,7 @@ class Magaza_Bekcisi_Files {
 		foreach ( array( true, false ) as $with_options ) {
 			$written = true;
 			foreach ( self::rule_files( $with_options, $with_html ) as $file => $rules ) {
-				// On top, so that the owner's own rules come later and win.
+				// Always on top. Which rule wins next to the owner's own rules depends on the directives.
 				$block   = self::BEGIN . "\n" . $rules . self::END . "\n";
 				$written = $written && self::put( $fs, $file, $block . self::without_block( (string) $before[ $file ] ) );
 			}
@@ -205,7 +205,7 @@ class Magaza_Bekcisi_Files {
 				}
 			}
 		}
-		return __( 'Dosya koruması açılmadı: sunucunuz kuralları kabul etmedi, dosyalar eski haline getirildi.', 'magaza-bekcisi' ) . $by_hand;
+		return __( 'Dosya koruması açılmadı: sunucunuz kuralları kabul etmedi, dosyalar eski haline getirildi.', 'kepenkale-store-guard' ) . $by_hand;
 	}
 
 	/**
@@ -227,7 +227,7 @@ class Magaza_Bekcisi_Files {
 			if ( '' === $clean ) {
 				$fs->delete( $file );
 			} elseif ( ! self::put( $fs, $file, $clean ) ) {
-				Magaza_Bekcisi_Settings::add_error( 'files', __( 'Dosya koruması kuralları .htaccess dosyasından silinemedi. “Magaza Bekcisi” bölümünü elle silin.', 'magaza-bekcisi' ) );
+				Kepenkale_Settings::add_error( 'files', __( 'Dosya koruması kuralları .htaccess dosyasından silinemedi. “Kepenkale” bölümünü elle silin.', 'kepenkale-store-guard' ) );
 			}
 		}
 	}
@@ -282,7 +282,7 @@ class Magaza_Bekcisi_Files {
 		$deny    = "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder allow,deny\nDeny from all\n</IfModule>\n</FilesMatch>\n";
 		$files   = array(
 			get_home_path() . '.htaccess' => ( $with_options ? "Options -Indexes\n" : '' )
-				. '<FilesMatch "(?i)^(' . self::PRIVATE_NAMES . '|' . self::NEEDLESS_NAMES . ( Magaza_Bekcisi_Settings::get( 'close_xmlrpc' ) ? '|xmlrpc\.php' : '' ) . ")$\">\n" . $deny
+				. '<FilesMatch "(?i)^(' . self::PRIVATE_NAMES . '|' . self::NEEDLESS_NAMES . ( Kepenkale_Settings::get( 'close_xmlrpc' ) ? '|xmlrpc\.php' : '' ) . ")$\">\n" . $deny
 				. "<IfModule mod_alias.c>\nRedirectMatch 404 \"/\\.(git|svn)(/|$)\"\n</IfModule>\n",
 		);
 		$uploads = wp_upload_dir( null, false );
@@ -299,7 +299,7 @@ class Magaza_Bekcisi_Files {
 	 */
 	public static function nginx_rules() {
 		$uploads = trailingslashit( (string) wp_parse_url( wp_upload_dir( null, false )['baseurl'], PHP_URL_PATH ) );
-		return 'location ~* "/(' . self::PRIVATE_NAMES . '|' . self::NEEDLESS_NAMES . ( Magaza_Bekcisi_Settings::get( 'close_xmlrpc' ) ? '|xmlrpc\.php' : '' ) . ")$\" { deny all; }\n"
+		return 'location ~* "/(' . self::PRIVATE_NAMES . '|' . self::NEEDLESS_NAMES . ( Kepenkale_Settings::get( 'close_xmlrpc' ) ? '|xmlrpc\.php' : '' ) . ")$\" { deny all; }\n"
 			. "location ~* \"/\\.(git|svn)(/|$)\" { deny all; }\n"
 			. 'location ~* "^' . preg_quote( $uploads, null ) . '(.*/)?(' . self::SCRIPT_NAMES . '|' . self::HTML_NAMES . ")$\" { deny all; }\n";
 	}
@@ -340,9 +340,9 @@ class Magaza_Bekcisi_Files {
 	 */
 	private static function site_headers() {
 		$token = wp_generate_password( 32, false );
-		set_transient( 'mbekci_check', $token, MINUTE_IN_SECONDS );
-		list( $code, $body, $headers ) = self::ask( add_query_arg( 'mbekci_check', $token, home_url( '/' ) ) );
-		delete_transient( 'mbekci_check' );
+		set_transient( 'kepenkale_check', $token, MINUTE_IN_SECONDS );
+		list( $code, $body, $headers ) = self::ask( add_query_arg( 'kepenkale_check', $token, home_url( '/' ) ) );
+		delete_transient( 'kepenkale_check' );
 		return 200 === $code && trim( $body ) === $token ? $headers : null;
 	}
 
@@ -366,7 +366,7 @@ class Magaza_Bekcisi_Files {
 		$rules = is_readable( $file ) ? (string) file_get_contents( $file ) : '';
 		$sent  = (array) self::site_headers();
 		$found = array();
-		foreach ( array_keys( Magaza_Bekcisi_Hardening::HEADERS ) as $name ) {
+		foreach ( array_keys( Kepenkale_Hardening::HEADERS ) as $name ) {
 			if ( in_array( strtolower( $name ), $sent, true ) || preg_match( '/^\s*Header\s.*\b' . preg_quote( $name, '/' ) . '\b/mi', $rules ) ) {
 				$found[] = strtolower( $name );
 			}
@@ -379,11 +379,11 @@ class Magaza_Bekcisi_Files {
 	 */
 	private static function answer_check() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A one-time token is compared.
-		$asked = isset( $_GET['mbekci_check'] ) && is_string( $_GET['mbekci_check'] ) ? preg_replace( '/[^a-zA-Z0-9]/', '', sanitize_text_field( wp_unslash( $_GET['mbekci_check'] ) ) ) : '';
+		$asked = isset( $_GET['kepenkale_check'] ) && is_string( $_GET['kepenkale_check'] ) ? preg_replace( '/[^a-zA-Z0-9]/', '', sanitize_text_field( wp_unslash( $_GET['kepenkale_check'] ) ) ) : '';
 		if ( '' === $asked ) {
 			return;
 		}
-		$token = get_transient( 'mbekci_check' );
+		$token = get_transient( 'kepenkale_check' );
 		if ( is_string( $token ) && hash_equals( $token, $asked ) ) {
 			nocache_headers();
 			header( 'Content-Type: text/plain' );
@@ -400,7 +400,7 @@ class Magaza_Bekcisi_Files {
 	 */
 	private static function rules_work( $fs ) {
 		$uploads = wp_upload_dir( null, false );
-		$name    = 'mbekci-' . strtolower( wp_generate_password( 20, false ) ) . '.sql';
+		$name    = 'kepenkale-' . strtolower( wp_generate_password( 20, false ) ) . '.sql';
 		$file    = trailingslashit( $uploads['basedir'] ) . $name;
 		if ( ! $fs->put_contents( $file, 'test' ) ) {
 			return false;
@@ -415,11 +415,11 @@ class Magaza_Bekcisi_Files {
 	 */
 	public static function handle_scan() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Bu işlem için yetkiniz yok.', 'magaza-bekcisi' ), 403 );
+			wp_die( esc_html__( 'Bu işlem için yetkiniz yok.', 'kepenkale-store-guard' ), 403 );
 		}
-		check_admin_referer( 'magaza_bekcisi_scan' );
+		check_admin_referer( 'kepenkale_scan' );
 		set_transient( self::SCAN, self::scan(), 10 * MINUTE_IN_SECONDS );
-		wp_safe_redirect( Magaza_Bekcisi_Settings::url() . '#mbekci-files' );
+		wp_safe_redirect( Kepenkale_Settings::url() . '#kepenkale-files' );
 		exit;
 	}
 
@@ -622,57 +622,57 @@ class Magaza_Bekcisi_Files {
 	 */
 	public static function render() {
 		$states = array(
-			'open'    => __( 'İnternetten açılıyor', 'magaza-bekcisi' ),
-			'closed'  => __( 'Kapalı', 'magaza-bekcisi' ),
-			'unknown' => __( 'Denetlenemedi', 'magaza-bekcisi' ),
-			'php'     => __( 'PHP dosyası, inceleyin', 'magaza-bekcisi' ),
+			'open'    => __( 'İnternetten açılıyor', 'kepenkale-store-guard' ),
+			'closed'  => __( 'Kapalı', 'kepenkale-store-guard' ),
+			'unknown' => __( 'Denetlenemedi', 'kepenkale-store-guard' ),
+			'php'     => __( 'PHP dosyası, inceleyin', 'kepenkale-store-guard' ),
 		);
 		$scan   = get_transient( self::SCAN );
 		?>
-		<h2 id="mbekci-files"><?php esc_html_e( 'Dosya denetimi', 'magaza-bekcisi' ); ?></h2>
-		<?php if ( Magaza_Bekcisi_Settings::get( 'protect_files' ) && 'ineffective' === get_option( self::STATUS ) ) : ?>
-			<div class="notice notice-warning inline"><p><?php esc_html_e( 'Kurallar yazıldı, ama sunucunuz onları uygulamıyor gibi görünüyor. Aşağıdaki kuralları barındırma firmanıza iletin.', 'magaza-bekcisi' ); ?></p></div>
+		<h2 id="kepenkale-files"><?php esc_html_e( 'Dosya denetimi', 'kepenkale-store-guard' ); ?></h2>
+		<?php if ( Kepenkale_Settings::get( 'protect_files' ) && 'ineffective' === get_option( self::STATUS ) ) : ?>
+			<div class="notice notice-warning inline"><p><?php esc_html_e( 'Kurallar yazıldı, ama sunucunuz onları uygulamıyor gibi görünüyor. Aşağıdaki kuralları barındırma firmanıza iletin.', 'kepenkale-store-guard' ); ?></p></div>
 		<?php endif; ?>
 		<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
-			<input type="hidden" name="action" value="magaza_bekcisi_scan">
-			<?php wp_nonce_field( 'magaza_bekcisi_scan' ); ?>
+			<input type="hidden" name="action" value="kepenkale_scan">
+			<?php wp_nonce_field( 'kepenkale_scan' ); ?>
 			<p>
-				<button type="submit" class="button"><?php esc_html_e( 'Dosyaları denetle', 'magaza-bekcisi' ); ?></button>
-				<span class="description"><?php esc_html_e( 'Açıkta kalan yedekleri, ayar dosyalarını ve yüklemeler klasöründeki PHP dosyalarını arar. Hiçbir dosyayı değiştirmez.', 'magaza-bekcisi' ); ?></span>
+				<button type="submit" class="button"><?php esc_html_e( 'Dosyaları denetle', 'kepenkale-store-guard' ); ?></button>
+				<span class="description"><?php esc_html_e( 'Açıkta kalan yedekleri, ayar dosyalarını ve yüklemeler klasöründeki PHP dosyalarını arar. Hiçbir dosyayı değiştirmez.', 'kepenkale-store-guard' ); ?></span>
 			</p>
 		</form>
 		<?php if ( is_array( $scan ) ) : ?>
 			<?php if ( $scan['found'] ) : ?>
 				<table class="widefat striped">
-					<thead><tr><th><?php esc_html_e( 'Dosya', 'magaza-bekcisi' ); ?></th><th><?php esc_html_e( 'Durum', 'magaza-bekcisi' ); ?></th></tr></thead>
+					<thead><tr><th><?php esc_html_e( 'Dosya', 'kepenkale-store-guard' ); ?></th><th><?php esc_html_e( 'Durum', 'kepenkale-store-guard' ); ?></th></tr></thead>
 					<tbody>
 						<?php foreach ( $scan['found'] as $row ) : ?>
 							<tr><td><code><?php echo esc_html( $row[0] ); ?></code>
 								<?php
 								if ( ! empty( $row[2] ) ) {
 									/* translators: %d: number of files. */
-									echo ' ' . esc_html( sprintf( __( 've aynı klasörde %d benzer dosya', 'magaza-bekcisi' ), (int) $row[2] ) );
+									echo ' ' . esc_html( sprintf( __( 've aynı klasörde %d benzer dosya', 'kepenkale-store-guard' ), (int) $row[2] ) );
 								}
 								?>
 							</td><td><?php echo 'open' === $row[1] ? '<strong>' . esc_html( $states[ $row[1] ] ) . '</strong>' : esc_html( $states[ $row[1] ] ); ?></td></tr>
 						<?php endforeach; ?>
 					</tbody>
 				</table>
-				<p><?php esc_html_e( 'İhtiyacınız olmayan yedekleri sunucudan silin. İnternetten açılan bir dosyada şifre varsa o şifreyi değiştirin.', 'magaza-bekcisi' ); ?></p>
+				<p><?php esc_html_e( 'İhtiyacınız olmayan yedekleri sunucudan silin. İnternetten açılan bir dosyada şifre varsa o şifreyi değiştirin.', 'kepenkale-store-guard' ); ?></p>
 			<?php else : ?>
-				<p><?php esc_html_e( 'Riskli dosya bulunamadı.', 'magaza-bekcisi' ); ?></p>
+				<p><?php esc_html_e( 'Riskli dosya bulunamadı.', 'kepenkale-store-guard' ); ?></p>
 			<?php endif; ?>
 			<?php if ( ! $scan['complete'] ) : ?>
-				<p><strong><?php esc_html_e( 'Denetim tamamlanmadı: çok fazla dosya var ya da bazı klasörler okunamadı.', 'magaza-bekcisi' ); ?></strong></p>
+				<p><strong><?php esc_html_e( 'Denetim tamamlanmadı: çok fazla dosya var ya da bazı klasörler okunamadı.', 'kepenkale-store-guard' ); ?></strong></p>
 			<?php endif; ?>
 		<?php endif; ?>
 		<details>
-			<summary><?php esc_html_e( 'Kuralları elle ekleme', 'magaza-bekcisi' ); ?></summary>
+			<summary><?php esc_html_e( 'Kuralları elle ekleme', 'kepenkale-store-guard' ); ?></summary>
 			<?php foreach ( self::rule_files() as $file => $rules ) : ?>
-				<p><?php echo esc_html( sprintf( /* translators: %s: path. */ __( 'Apache ve LiteSpeed, %s dosyasının en üstüne:', 'magaza-bekcisi' ), $file ) ); ?></p>
+				<p><?php echo esc_html( sprintf( /* translators: %s: path. */ __( 'Apache ve LiteSpeed, %s dosyasının en üstüne:', 'kepenkale-store-guard' ), $file ) ); ?></p>
 				<pre><?php echo esc_html( $rules ); ?></pre>
 			<?php endforeach; ?>
-			<p><?php esc_html_e( 'nginx, server bölümünde diğer location ~ satırlarından önce:', 'magaza-bekcisi' ); ?></p>
+			<p><?php esc_html_e( 'nginx, server bölümünde diğer location ~ satırlarından önce:', 'kepenkale-store-guard' ); ?></p>
 			<pre><?php echo esc_html( self::nginx_rules() ); ?></pre>
 		</details>
 		<?php

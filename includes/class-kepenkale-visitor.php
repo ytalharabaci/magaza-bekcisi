@@ -2,12 +2,12 @@
 /**
  * Who is asking: visitor address and country. No external service is ever called.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Visitor {
+class Kepenkale_Visitor {
 
 	/**
 	 * Cloudflare's published ranges (https://www.cloudflare.com/ips/). The CF-* headers are
@@ -80,7 +80,7 @@ class Magaza_Bekcisi_Visitor {
 		 *
 		 * @param string $ip Address.
 		 */
-		$ip = (string) apply_filters( 'magaza_bekcisi_ip', $ip );
+		$ip = (string) apply_filters( 'kepenkale_ip', $ip );
 		return filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : '';
 	}
 
@@ -128,7 +128,7 @@ class Magaza_Bekcisi_Visitor {
 			return;
 		}
 		// The database server may be shared with other sites, so the name has to be our own.
-		$name   = 'mbekci_' . md5( DB_NAME . $wpdb->prefix . $id );
+		$name   = 'kepenkale_' . md5( DB_NAME . $wpdb->prefix . $id );
 		$silent = $wpdb->suppress_errors();
 		$got    = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WordPress has no function for locks.
 		$wpdb->suppress_errors( $silent );
@@ -180,15 +180,40 @@ class Magaza_Bekcisi_Visitor {
 		if ( ! filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
 			return null;
 		}
-		$data  = self::list_data();
-		$is_v4 = false !== strpos( $ip, '.' );
-		$list  = $data[ $is_v4 ? 'v4' : 'v6' ] ?? array();
-		if ( count( $list ) < 100 ) {
-			return null;
-		}
+		$list = self::list_data()[ self::family( $ip ) ] ?? array();
+		return count( $list ) < 100 ? null : self::is_listed( $ip, $list );
+	}
 
+	/**
+	 * Whether the visitor's address belongs to the crawlers of a search engine.
+	 *
+	 * @return bool
+	 */
+	public static function is_crawler_ip() {
+		$ip = self::ip();
+		return filter_var( $ip, FILTER_VALIDATE_IP ) && self::is_listed( $ip, self::list_data( 'search-engine' )[ self::family( $ip ) ] ?? array() );
+	}
+
+	/**
+	 * Part of a bundled list that holds this kind of address.
+	 *
+	 * @param string $ip Address.
+	 * @return string
+	 */
+	private static function family( $ip ) {
+		return false !== strpos( $ip, '.' ) ? 'v4' : 'v6';
+	}
+
+	/**
+	 * Find an address in a sorted list of "from-to".
+	 *
+	 * @param string   $ip   Valid address.
+	 * @param string[] $list Ranges of the same family.
+	 * @return bool
+	 */
+	private static function is_listed( $ip, $list ) {
 		// Fixed-length hexadecimal text sorts like the number it stands for (IPv6: first 64 bits).
-		$needle = substr( bin2hex( inet_pton( $ip ) ), 0, $is_v4 ? 8 : 16 );
+		$needle = substr( bin2hex( inet_pton( $ip ) ), 0, 'v4' === self::family( $ip ) ? 8 : 16 );
 		$low    = 0;
 		$high   = count( $list ) - 1;
 		while ( $low <= $high ) {
@@ -206,17 +231,18 @@ class Magaza_Bekcisi_Visitor {
 	}
 
 	/**
-	 * The bundled address list.
+	 * A bundled address list.
 	 *
+	 * @param string $name "turkey" or "search-engine".
 	 * @return array{date?: string, v4?: string[], v6?: string[]}
 	 */
-	public static function list_data() {
-		static $data = null;
-		if ( null === $data ) {
-			$file = MAGAZA_BEKCISI_DIR . 'data/turkey-ip-ranges.php';
-			$data = is_readable( $file ) ? (array) include $file : array();
+	public static function list_data( $name = 'turkey' ) {
+		static $data = array();
+		if ( ! isset( $data[ $name ] ) ) {
+			$file          = KEPENKALE_DIR . 'data/' . $name . '-ip-ranges.php';
+			$data[ $name ] = is_readable( $file ) ? (array) include $file : array();
 		}
-		return $data;
+		return $data[ $name ];
 	}
 
 	/**
@@ -225,7 +251,7 @@ class Magaza_Bekcisi_Visitor {
 	 * @return bool
 	 */
 	public static function is_allowed_ip() {
-		return self::in_list( self::ip(), Magaza_Bekcisi_Settings::lines( 'allowed_ips' ) );
+		return self::in_list( self::ip(), Kepenkale_Settings::lines( 'allowed_ips' ) );
 	}
 
 	/**
@@ -234,7 +260,7 @@ class Magaza_Bekcisi_Visitor {
 	 * @return bool
 	 */
 	public static function is_foreign() {
-		if ( defined( 'MAGAZA_BEKCISI_ALLOW_FOREIGN' ) && MAGAZA_BEKCISI_ALLOW_FOREIGN ) {
+		if ( defined( 'KEPENKALE_ALLOW_FOREIGN' ) && KEPENKALE_ALLOW_FOREIGN ) {
 			return false;
 		}
 		return ! in_array( self::country(), array( '', 'TR' ), true ) && ! self::is_allowed_ip();

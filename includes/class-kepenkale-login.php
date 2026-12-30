@@ -2,12 +2,12 @@
 /**
  * Sign-in rules: closed abroad (optional) and locked after repeated wrong passwords.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Login {
+class Kepenkale_Login {
 
 	const WINDOW    = 900;            // Wrong passwords are counted over 15 minutes.
 	const LONG_LOCK = DAY_IN_SECONDS; // Third lock within a day.
@@ -32,7 +32,7 @@ class Magaza_Bekcisi_Login {
 	 * @return bool
 	 */
 	private static function is_closed() {
-		return Magaza_Bekcisi_Settings::get( 'foreign_login' ) && Magaza_Bekcisi_Visitor::is_foreign();
+		return Kepenkale_Settings::get( 'foreign_login' ) && Kepenkale_Visitor::is_foreign();
 	}
 
 	/**
@@ -45,7 +45,7 @@ class Magaza_Bekcisi_Login {
 			return;
 		}
 		nocache_headers();
-		wp_die( esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ), esc_html__( 'Giriş kapalı', 'magaza-bekcisi' ), array( 'response' => 403 ) );
+		wp_die( esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'kepenkale-store-guard' ), esc_html__( 'Giriş kapalı', 'kepenkale-store-guard' ), array( 'response' => 403 ) );
 	}
 
 	/**
@@ -60,7 +60,7 @@ class Magaza_Bekcisi_Login {
 		if ( ( '' === (string) $username && '' === (string) $password ) || ! self::is_closed() ) {
 			return $user;
 		}
-		return new WP_Error( 'magaza_bekcisi_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ) );
+		return new WP_Error( 'kepenkale_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'kepenkale-store-guard' ) );
 	}
 
 	/**
@@ -70,8 +70,8 @@ class Magaza_Bekcisi_Login {
 	 * @param WP_Error $error Errors so far.
 	 */
 	public static function refuse_app_password_abroad( $error ) {
-		if ( self::is_closed() && ! Magaza_Bekcisi_Requests::is_exempt_path() ) {
-			$error->add( 'magaza_bekcisi_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ), array( 'status' => 403 ) );
+		if ( self::is_closed() && ! Kepenkale_Requests::is_exempt_path() ) {
+			$error->add( 'kepenkale_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'kepenkale-store-guard' ), array( 'status' => 403 ) );
 		}
 	}
 
@@ -81,7 +81,7 @@ class Magaza_Bekcisi_Login {
 	 */
 	public static function refuse_registration_abroad( $errors ) {
 		if ( $errors instanceof WP_Error && self::is_closed() ) {
-			$errors->add( 'magaza_bekcisi_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'magaza-bekcisi' ) );
+			$errors->add( 'kepenkale_foreign', esc_html__( 'Giriş yalnızca Türkiye’den yapılabilir.', 'kepenkale-store-guard' ) );
 		}
 		return $errors;
 	}
@@ -92,7 +92,7 @@ class Magaza_Bekcisi_Login {
 	 * @return int
 	 */
 	private static function lock_left() {
-		return max( 0, (int) get_transient( 'mbekci_lock_' . Magaza_Bekcisi_Visitor::counter_id() ) - time() );
+		return max( 0, (int) get_transient( 'kepenkale_lock_' . Kepenkale_Visitor::counter_id() ) - time() );
 	}
 
 	/**
@@ -111,18 +111,18 @@ class Magaza_Bekcisi_Login {
 		if ( ! self::is_limited() ) {
 			return $user;
 		}
-		Magaza_Bekcisi_Visitor::hold();
+		Kepenkale_Visitor::hold();
 		$left = self::lock_left();
 		if ( $left > 0 || $user instanceof WP_User ) {
-			Magaza_Bekcisi_Visitor::release();
+			Kepenkale_Visitor::release();
 		}
 		if ( $left < 1 ) {
 			return $user;
 		}
 		return new WP_Error(
-			'magaza_bekcisi_locked',
+			'kepenkale_locked',
 			/* translators: %d: minutes. */
-			esc_html( sprintf( __( 'Çok fazla hatalı şifre girildi. Lütfen %d dakika sonra yeniden deneyin.', 'magaza-bekcisi' ), (int) ceil( $left / 60 ) ) )
+			esc_html( sprintf( __( 'Çok fazla hatalı şifre girildi. Lütfen %d dakika sonra yeniden deneyin.', 'kepenkale-store-guard' ), (int) ceil( $left / 60 ) ) )
 		);
 	}
 
@@ -133,10 +133,10 @@ class Magaza_Bekcisi_Login {
 	 * @return bool
 	 */
 	private static function is_limited() {
-		if ( defined( 'MAGAZA_BEKCISI_UNLOCK' ) && MAGAZA_BEKCISI_UNLOCK ) {
+		if ( defined( 'KEPENKALE_UNLOCK' ) && KEPENKALE_UNLOCK ) {
 			return false;
 		}
-		return (int) Magaza_Bekcisi_Settings::get( 'login_tries' ) > 0 && '' !== Magaza_Bekcisi_Visitor::counter_id() && ! Magaza_Bekcisi_Visitor::is_allowed_ip();
+		return (int) Kepenkale_Settings::get( 'login_tries' ) > 0 && '' !== Kepenkale_Visitor::counter_id() && ! Kepenkale_Visitor::is_allowed_ip();
 	}
 
 	/**
@@ -148,12 +148,12 @@ class Magaza_Bekcisi_Login {
 		if ( ! self::is_limited() ) {
 			return;
 		}
-		Magaza_Bekcisi_Visitor::hold();
+		Kepenkale_Visitor::hold();
 		// Trying again while locked must not make the lock longer.
 		if ( self::lock_left() < 1 ) {
 			self::add_failure( $username );
 		}
-		Magaza_Bekcisi_Visitor::release();
+		Kepenkale_Visitor::release();
 	}
 
 	/**
@@ -162,13 +162,13 @@ class Magaza_Bekcisi_Login {
 	 * @param string $username User name or e-mail address that was tried.
 	 */
 	private static function add_failure( $username ) {
-		$id      = Magaza_Bekcisi_Visitor::counter_id();
-		$foreign = Magaza_Bekcisi_Visitor::is_foreign();
-		$tries   = (int) Magaza_Bekcisi_Settings::get( 'login_tries' );
+		$id      = Kepenkale_Visitor::counter_id();
+		$foreign = Kepenkale_Visitor::is_foreign();
+		$tries   = (int) Kepenkale_Settings::get( 'login_tries' );
 		$tries   = $foreign ? max( 1, intdiv( $tries, 2 ) ) : $tries;
 
 		// The time runs from the first wrong password. Counted by name, so that one account cannot clear another's.
-		$fails = (array) get_transient( 'mbekci_fail_' . $id );
+		$fails = (array) get_transient( 'kepenkale_fail_' . $id );
 		if ( ( $fails['end'] ?? 0 ) <= time() ) {
 			$fails = array(
 				'end'   => time() + self::WINDOW,
@@ -178,16 +178,16 @@ class Magaza_Bekcisi_Login {
 		$name                    = self::name_id( $username );
 		$fails['names'][ $name ] = ( $fails['names'][ $name ] ?? 0 ) + 1;
 		if ( array_sum( $fails['names'] ) < $tries ) {
-			set_transient( 'mbekci_fail_' . $id, $fails, $fails['end'] - time() );
+			set_transient( 'kepenkale_fail_' . $id, $fails, $fails['end'] - time() );
 			return;
 		}
 
-		$locks = (int) get_transient( 'mbekci_locks_' . $id ) + 1;
-		set_transient( 'mbekci_locks_' . $id, $locks, DAY_IN_SECONDS );
-		$seconds = (int) Magaza_Bekcisi_Settings::get( 'login_minutes' ) * MINUTE_IN_SECONDS * ( $foreign ? 2 : 1 );
+		$locks = (int) get_transient( 'kepenkale_locks_' . $id ) + 1;
+		set_transient( 'kepenkale_locks_' . $id, $locks, DAY_IN_SECONDS );
+		$seconds = (int) Kepenkale_Settings::get( 'login_minutes' ) * MINUTE_IN_SECONDS * ( $foreign ? 2 : 1 );
 		$seconds = $locks > 2 ? max( $seconds, self::LONG_LOCK ) : $seconds;
-		set_transient( 'mbekci_lock_' . $id, time() + $seconds, $seconds );
-		delete_transient( 'mbekci_fail_' . $id );
+		set_transient( 'kepenkale_lock_' . $id, time() + $seconds, $seconds );
+		delete_transient( 'kepenkale_fail_' . $id );
 	}
 
 	/**
@@ -198,8 +198,8 @@ class Magaza_Bekcisi_Login {
 	 * @param WP_User $user  User.
 	 */
 	public static function forget_failures( $login, $user = null ) {
-		Magaza_Bekcisi_Visitor::hold();
-		$key   = 'mbekci_fail_' . Magaza_Bekcisi_Visitor::counter_id();
+		Kepenkale_Visitor::hold();
+		$key   = 'kepenkale_fail_' . Kepenkale_Visitor::counter_id();
 		$fails = (array) get_transient( $key );
 		if ( ! empty( $fails['names'] ) && $fails['end'] > time() ) {
 			unset( $fails['names'][ self::name_id( $login ) ] );
@@ -208,7 +208,7 @@ class Magaza_Bekcisi_Login {
 			}
 			set_transient( $key, $fails, $fails['end'] - time() );
 		}
-		Magaza_Bekcisi_Visitor::release();
+		Kepenkale_Visitor::release();
 	}
 
 	/**

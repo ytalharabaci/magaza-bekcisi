@@ -45,7 +45,7 @@ function closed(x, w, h) {
 }
 
 const banner = `<!doctype html><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500&display=block&text=${encodeURIComponent('Mağaza Bekçisi Siz uyurken mağazanız nöbette.')}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Figtree:wght@500&display=block&text=${encodeURIComponent('Kepenkale Mağaza Bekçisi Siz uyurken mağazanız nöbette.')}">
 <style>body{margin:0}svg{display:block;width:100vw;height:auto}</style>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1544 500">
 <rect width="1544" height="500" fill="${c.night}"/>
@@ -53,12 +53,12 @@ const banner = `<!doctype html><meta charset="utf-8">
 ${closed(826, 180, 210)}${closed(1364, 200, 236)}
 <rect y="430" width="1544" height="70" fill="${c.street}"/>
 <g transform="translate(1440 -10) scale(-1.88 1.88)">${guard}</g>
-<text x="88" y="212" font-family="Dela Gothic One" font-size="92" fill="${c.lamp}">Mağaza</text>
-<text x="88" y="314" font-family="Dela Gothic One" font-size="92" fill="${c.lamp}">Bekçisi</text>
-<text x="92" y="386" font-family="Figtree" font-weight="500" font-size="34" fill="${c.wall}">Siz uyurken mağazanız nöbette.</text>
+<text x="88" y="212" font-family="Dela Gothic One" font-size="92" fill="${c.lamp}">Kepenkale</text>
+<text x="90" y="292" font-family="Dela Gothic One" font-size="50" fill="${c.wall}">Mağaza Bekçisi</text>
+<text x="92" y="366" font-family="Figtree" font-weight="500" font-size="34" fill="${c.wall}">Siz uyurken mağazanız nöbette.</text>
 </svg>`;
 
-const tmp = mkdtempSync(join(tmpdir(), 'mbekci-'));
+const tmp = mkdtempSync(join(tmpdir(), 'kepenkale-'));
 function shoot(html, name, w, h, scale) {
 	const page = join(tmp, `${name}.html`);
 	writeFileSync(page, html);

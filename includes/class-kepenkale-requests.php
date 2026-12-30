@@ -2,12 +2,12 @@
 /**
  * Closes the site to visitors abroad (optional) and limits requests per minute.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Requests {
+class Kepenkale_Requests {
 
 	/**
 	 * Register hooks.
@@ -20,33 +20,33 @@ class Magaza_Bekcisi_Requests {
 	 * Run the country rule and the request limit.
 	 */
 	public static function check() {
-		if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || '' === Magaza_Bekcisi_Visitor::ip() ) {
+		if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) || '' === Kepenkale_Visitor::ip() ) {
 			return;
 		}
-		if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) || self::is_exempt_path() || Magaza_Bekcisi_Visitor::is_allowed_ip() ) {
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) || self::is_exempt_path() || Kepenkale_Visitor::is_allowed_ip() ) {
 			return;
 		}
 
 		// The login screen has its own rule.
-		if ( Magaza_Bekcisi_Settings::get( 'foreign_site' ) && 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) && Magaza_Bekcisi_Visitor::is_foreign() && ! self::is_search_engine() ) {
+		if ( Kepenkale_Settings::get( 'foreign_site' ) && 'wp-login.php' !== ( $GLOBALS['pagenow'] ?? '' ) && Kepenkale_Visitor::is_foreign() && ! self::is_search_engine() ) {
 			self::no_cache();
-			wp_die( esc_html( Magaza_Bekcisi_Settings::site_message() ), esc_html__( 'Erişim kapalı', 'magaza-bekcisi' ), array( 'response' => 403 ) );
+			wp_die( esc_html( Kepenkale_Settings::site_message() ), esc_html__( 'Erişim kapalı', 'kepenkale-store-guard' ), array( 'response' => 403 ) );
 		}
 
-		$limit = (int) Magaza_Bekcisi_Settings::get( Magaza_Bekcisi_Visitor::is_foreign() ? 'rate_foreign' : 'rate_turkey' );
-		$id    = Magaza_Bekcisi_Visitor::counter_id();
+		$limit = (int) Kepenkale_Settings::get( Kepenkale_Visitor::is_foreign() ? 'rate_foreign' : 'rate_turkey' );
+		$id    = Kepenkale_Visitor::counter_id();
 		if ( $limit < 1 || '' === $id || ! self::is_costly() ) {
 			return;
 		}
-		$key  = 'mbekci_rate_' . md5( $id . '|' . floor( time() / 60 ) );
-		Magaza_Bekcisi_Visitor::hold();
+		$key  = 'kepenkale_rate_' . md5( $id . '|' . floor( time() / 60 ) );
+		Kepenkale_Visitor::hold();
 		$hits = (int) get_transient( $key ) + 1;
 		set_transient( $key, $hits, 90 );
-		Magaza_Bekcisi_Visitor::release();
+		Kepenkale_Visitor::release();
 		if ( $hits > $limit && ! self::is_search_engine() ) {
 			self::no_cache();
 			header( 'Retry-After: 60' );
-			wp_die( esc_html__( 'Çok fazla istek gönderildi. Lütfen bir dakika sonra yeniden deneyin.', 'magaza-bekcisi' ), esc_html__( 'Çok fazla istek', 'magaza-bekcisi' ), array( 'response' => 429 ) );
+			wp_die( esc_html__( 'Çok fazla istek gönderildi. Lütfen bir dakika sonra yeniden deneyin.', 'kepenkale-store-guard' ), esc_html__( 'Çok fazla istek', 'kepenkale-store-guard' ), array( 'response' => 429 ) );
 		}
 	}
 
@@ -57,7 +57,7 @@ class Magaza_Bekcisi_Requests {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Shared by page cache plugins.
 		}
-		do_action( 'litespeed_control_set_nocache', 'magaza-bekcisi' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache hook.
+		do_action( 'litespeed_control_set_nocache', 'kepenkale-store-guard' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- LiteSpeed Cache hook.
 		nocache_headers();
 	}
 
@@ -107,7 +107,7 @@ class Magaza_Bekcisi_Requests {
 		if ( $is_front && preg_match( '#^/(wc-api/|wp-json/(wc/v\d+|paytr|iyzico|geliver)/)#', $path ) ) {
 			return true;
 		}
-		foreach ( Magaza_Bekcisi_Settings::lines( 'exempt_paths' ) as $prefix ) {
+		foreach ( Kepenkale_Settings::lines( 'exempt_paths' ) as $prefix ) {
 			if ( 0 === strpos( $path, $prefix ) ) {
 				return true;
 			}
@@ -116,34 +116,13 @@ class Magaza_Bekcisi_Requests {
 	}
 
 	/**
-	 * Google, Bing and Yandex crawlers, confirmed by reverse and forward DNS so the name cannot be faked.
+	 * Google, Bing and Yandex crawlers. The name alone can be faked, so the address must be in the bundled
+	 * list too. Never look the address up in DNS: that would send visitor addresses to other servers.
 	 *
 	 * @return bool
 	 */
 	private static function is_search_engine() {
 		$agent = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
-		if ( ! preg_match( '/google|bingbot|yandex/i', $agent ) ) {
-			return false;
-		}
-		$ip     = Magaza_Bekcisi_Visitor::ip();
-		$key    = 'mbekci_bot_' . md5( $ip );
-		$cached = get_transient( $key );
-		if ( false !== $cached ) {
-			return '1' === $cached;
-		}
-
-		$real = false;
-		$host = strtolower( (string) gethostbyaddr( $ip ) );
-		if ( preg_match( '/\.(googlebot\.com|google\.com|search\.msn\.com|yandex\.(ru|net|com))$/', $host ) ) {
-			$is_v4 = false !== strpos( $ip, '.' );
-			foreach ( (array) dns_get_record( $host, $is_v4 ? DNS_A : DNS_AAAA ) as $record ) {
-				$address = is_array( $record ) ? (string) ( $record[ $is_v4 ? 'ip' : 'ipv6' ] ?? '' ) : '';
-				if ( filter_var( $address, FILTER_VALIDATE_IP ) && inet_pton( $address ) === inet_pton( $ip ) ) {
-					$real = true;
-				}
-			}
-		}
-		set_transient( $key, $real ? '1' : '0', DAY_IN_SECONDS );
-		return $real;
+		return preg_match( '/google|bingbot|yandex/i', $agent ) && Kepenkale_Visitor::is_crawler_ip();
 	}
 }

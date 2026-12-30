@@ -8,7 +8,7 @@ Eklentinin yapmadığı, isteğe bağlı ayarlar. Eklenti bu klasörü okumaz ve
 | `domain-redirect.htaccess` | İkinci alan adının klasörü | Eski ya da ikinci alan adını asıl siteye yönlendirir |
 | `wp-config-snippets.php` | `wp-config.php` | Bellek, cron, güncelleme ve hata günlüğü ayarları |
 
-Kritik dosyalar, `uploads` klasörü ve XML-RPC için kural burada yok. Onları **Ayarlar > Mağaza Bekçisi > Kritik dosyalar** yazar.
+Kritik dosyalar, `uploads` klasörü ve XML-RPC için kural burada yok. Onları **Ayarlar > Kepenkale > Kritik dosyalar** yazar.
 
 ## Eklemeden önce
 

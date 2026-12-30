@@ -2,12 +2,12 @@
 /**
  * Closes WordPress doors a store may not use. Each one is a setting.
  *
- * @package MagazaBekcisi
+ * @package Kepenkale
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class Magaza_Bekcisi_Hardening {
+class Kepenkale_Hardening {
 
 	const HEADERS = array(
 		'X-Content-Type-Options' => 'nosniff',
@@ -19,22 +19,22 @@ class Magaza_Bekcisi_Hardening {
 	 * Register hooks for the settings that are on.
 	 */
 	public static function init() {
-		if ( Magaza_Bekcisi_Settings::get( 'close_xmlrpc' ) ) {
+		if ( Kepenkale_Settings::get( 'close_xmlrpc' ) ) {
 			add_filter( 'xmlrpc_enabled', '__return_false' );
 			add_filter( 'xmlrpc_methods', '__return_empty_array' );
 			add_filter( 'pings_open', '__return_false' );
 			add_filter( 'wp_headers', array( __CLASS__, 'drop_pingback_header' ) );
 		}
-		if ( Magaza_Bekcisi_Settings::get( 'close_app_passwords' ) ) {
+		if ( Kepenkale_Settings::get( 'close_app_passwords' ) ) {
 			add_filter( 'wp_is_application_passwords_available', '__return_false' );
 		}
-		if ( Magaza_Bekcisi_Settings::get( 'security_headers' ) ) {
+		if ( Kepenkale_Settings::get( 'security_headers' ) ) {
 			add_filter( 'wp_headers', array( __CLASS__, 'add_security_headers' ), 99 );
 		}
-		if ( Magaza_Bekcisi_Settings::get( 'close_file_editor' ) ) {
+		if ( Kepenkale_Settings::get( 'close_file_editor' ) ) {
 			add_filter( 'map_meta_cap', array( __CLASS__, 'close_file_editor' ), 10, 2 );
 		}
-		if ( Magaza_Bekcisi_Settings::get( 'hide_users' ) ) {
+		if ( Kepenkale_Settings::get( 'hide_users' ) ) {
 			add_action( 'template_redirect', array( __CLASS__, 'close_author_pages' ), 1 );
 			add_filter( 'rest_endpoints', array( __CLASS__, 'close_user_api' ) );
 			add_filter( 'oembed_response_data', array( __CLASS__, 'strip_oembed_author' ) );
@@ -53,7 +53,7 @@ class Magaza_Bekcisi_Hardening {
 	 * @return array
 	 */
 	public static function add_security_headers( $headers ) {
-		$sent = array_merge( (array) get_option( Magaza_Bekcisi_Files::HEADERS, array() ), array_map( 'strtolower', array_keys( $headers ) ) );
+		$sent = array_merge( (array) get_option( Kepenkale_Files::HEADERS, array() ), array_map( 'strtolower', array_keys( $headers ) ) );
 		foreach ( headers_list() as $line ) {
 			$sent[] = strtolower( strtok( $line, ':' ) );
 		}
@@ -189,7 +189,7 @@ class Magaza_Bekcisi_Hardening {
 	 */
 	public static function same_login_error( $user ) {
 		if ( is_wp_error( $user ) && array_intersect( $user->get_error_codes(), array( 'invalid_username', 'invalid_email', 'incorrect_password' ) ) ) {
-			return new WP_Error( 'magaza_bekcisi_login_failed', esc_html__( 'Kullanıcı adı veya şifre hatalı.', 'magaza-bekcisi' ) );
+			return new WP_Error( 'kepenkale_login_failed', esc_html__( 'Kullanıcı adı veya şifre hatalı.', 'kepenkale-store-guard' ) );
 		}
 		return $user;
 	}

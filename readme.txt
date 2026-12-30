@@ -1,10 +1,10 @@
-=== Mağaza Bekçisi ===
+=== Kepenkale Store Guard for WooCommerce ===
 Contributors: ytalharabaci
 Tags: woocommerce, security, country block, login limit, turkey
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Blocks sign-ins, orders or all visits from outside Turkey. For WooCommerce store
 
 == Description ==
 
-Mağaza Bekçisi ("Store Guard" in Turkish) is for WooCommerce stores that sell only in Turkey. You choose what is closed to visitors from abroad:
+Kepenkale is a store guard for WooCommerce stores that sell only in Turkey. You choose what is closed to visitors from abroad:
 
 * Signing in
 * Ordering (classic checkout, checkout block and the pay page)
@@ -32,9 +32,9 @@ It also limits wrong passwords, order attempts and requests per minute, and e-ma
 
 **Payment settings.** E-mails you when the bank account (IBAN), a payment method, the site address or the administrator address changes, so nobody can quietly redirect your money. You also hear about new plugins and about protections that are switched off.
 
-Nothing is closed by country until you turn it on under Settings > Mağaza Bekçisi. One button applies the recommended settings.
+Nothing is closed by country until you turn it on under Settings > Kepenkale. One button applies the recommended settings.
 
-**No external service.** The country is found with a list of Turkish IP ranges that comes with the plugin. Visitor addresses are never sent anywhere.
+**No external service.** The country is found with a list of Turkish IP ranges that comes with the plugin. Google, Bing and Yandex crawlers are recognised with a list of their published addresses, also in the plugin. There are no DNS lookups and visitor addresses are never sent anywhere.
 
 **Payments and shipping keep working.** Callbacks from PayTR, iyzico and Geliver and the WooCommerce API are not blocked. You can add other paths.
 
@@ -46,11 +46,11 @@ This plugin is not affiliated with WooCommerce, PayTR, iyzico, Geliver, FluentSM
 
 = I am abroad and cannot sign in =
 
-Add `define( 'MAGAZA_BEKCISI_ALLOW_FOREIGN', true );` to wp-config.php. Remove it when you are back.
+Add `define( 'KEPENKALE_ALLOW_FOREIGN', true );` to wp-config.php. Remove it when you are back.
 
 = I am locked out by wrong passwords =
 
-Wait until the lock ends, or add `define( 'MAGAZA_BEKCISI_UNLOCK', true );` to wp-config.php. Remove it after you sign in.
+Wait until the lock ends, or add `define( 'KEPENKALE_UNLOCK', true );` to wp-config.php. Remove it after you sign in.
 
 = A customer in Turkey is blocked =
 
@@ -62,11 +62,15 @@ Yes, with a VPN server in Turkey. The plugin removes most automated attacks, it 
 
 = Does it work with Cloudflare? =
 
-Yes. The visitor's real address is read from Cloudflare, only when the connection really comes from Cloudflare. For another reverse proxy use the `magaza_bekcisi_ip` filter. If the server sees only an internal address such as 10.0.0.5, country rules and limits do not work and the settings screen says so.
+Yes. The visitor's real address is read from Cloudflare, only when the connection really comes from Cloudflare. For another reverse proxy use the `kepenkale_ip` filter. If the server sees only an internal address such as 10.0.0.5, country rules and limits do not work and the settings screen says so.
 
 = Does closing the whole site work with a page cache? =
 
 Not completely. Pages already in the cache are served before WordPress starts. Closing sign-in and orders is not affected.
+
+= Can search engines still visit when the whole site is closed? =
+
+Yes, Google, Bing and Yandex. Their addresses come with the plugin and are refreshed with its updates. If a crawler starts using an address that is newer than the list, add it to the allowed list.
 
 = The alert e-mails do not arrive =
 
@@ -74,11 +78,11 @@ Install and set up an SMTP plugin such as FluentSMTP. Alerts are sent with the W
 
 = Does it change my files? =
 
-Only when you turn on file protection. It adds a block marked "Magaza Bekcisi" to .htaccess in the site folder and in the uploads folder, and removes it when you turn the setting off or deactivate the plugin. The block goes on top, so your own rules in the same file come later and win. The check itself never changes or deletes a file.
+Only when you turn on file protection. It adds a block marked "Kepenkale" to .htaccess in the site folder and in the uploads folder, and removes it when you turn the setting off or deactivate the plugin. The block is placed at the top of the file and your own rules are not changed. When both speak about the same file, which one applies depends on the directives and on the server, so check your own rules after turning it on. The check itself never changes or deletes a file.
 
 = Are all payment setting changes noticed? =
 
-Changes made through WordPress are. A change made directly in the database is not. For a payment plugin that keeps its settings under its own name, use the `magaza_bekcisi_watched_options` filter.
+Changes made through WordPress are. A change made directly in the database is not. For a payment plugin that keeps its settings under its own name, use the `kepenkale_watched_options` filter.
 
 = Which data is stored? =
 
@@ -92,6 +96,11 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 
 == Changelog ==
 
+= 1.3.0 =
+* The plugin has a new name: Kepenkale Store Guard for WooCommerce. It installs as a new plugin. Deactivate and delete the old one first, then choose your settings again. The constants in wp-config.php now start with `KEPENKALE_`.
+* Privacy: search engines are recognised with a list that comes with the plugin. Before, the address of a visitor calling itself a search engine was looked up in DNS.
+* The description of the .htaccess rules no longer promises that your own rules always win.
+
 = 1.2.1 =
 * Security: passwords, orders and requests sent at the same moment are all counted. Before, some of them could get past the limits.
 
@@ -100,7 +109,7 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 * New: e-mail when a plugin or theme is installed, when a rule is switched off or gets a new exception, and when this plugin is deactivated.
 * New: the file check also finds backups, logs and archives in the uploads folder and in the folders of backup plugins.
 * New: after an update the .htaccess rules are renewed by themselves. If the new rules do not work the old ones stay.
-* New: `MAGAZA_BEKCISI_UNLOCK` in wp-config.php lets an owner in who is locked out by wrong passwords.
+* New: `KEPENKALE_UNLOCK` in wp-config.php lets an owner in who is locked out by wrong passwords.
 * Fix: hiding user names now also covers feeds and the comments and reviews written by members.
 
 = 1.1.3 =
@@ -115,7 +124,7 @@ IP addresses are used only as short-lived hashed counters. For managers, a hash 
 * Fix: the file check no longer shows an old result after file protection is turned on or off.
 
 = 1.1.1 =
-* Alert e-mails now say that they come from Mağaza Bekçisi and link to the settings.
+* Alert e-mails now say that they come from Kepenkale and link to the settings.
 
 = 1.1.0 =
 * New: finds exposed backups and configuration files, and can close them with server rules.
